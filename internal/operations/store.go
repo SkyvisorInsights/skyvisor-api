@@ -301,14 +301,25 @@ func (s *MemoryStore) TrustMetrics(_ context.Context, accountID string) (domain.
 			items = append(items, rec.value)
 		}
 	}
-	return calculateTrust(items, s.now().UTC()), nil
+	currencyByCase := make(map[string]string)
+	for id, rec := range s.cases {
+		if rec.accountID == accountID {
+			currencyByCase[id] = rec.value.SLACurrency
+		}
+	}
+	return calculateTrust(items, currencyByCase, s.now().UTC()), nil
 }
 
-func calculateTrust(items []domain.DecisionRecord, generatedAt time.Time) domain.DecisionTrustMetrics {
+func calculateTrust(items []domain.DecisionRecord, currencyByCase map[string]string, generatedAt time.Time) domain.DecisionTrustMetrics {
 	metrics := domain.DecisionTrustMetrics{GeneratedAt: generatedAt}
 	leadTimes := make([]float64, 0)
 	breakdowns := make(map[string]*trustAggregate)
+	currencies := make(map[string]struct{})
+	var avoided int64
 	for _, item := range items {
+		if code := strings.ToUpper(strings.TrimSpace(currencyByCase[item.CaseID])); code != "" {
+			currencies[code] = struct{}{}
+		}
 		metrics.TotalPredictions++
 		if item.Action != nil && item.Action.Decision == "executed" {
 			metrics.ExecutedActions++
@@ -335,7 +346,15 @@ func calculateTrust(items []domain.DecisionRecord, generatedAt time.Time) domain
 		if outcome.ActionResult == "succeeded" {
 			metrics.SuccessfulActions++
 		}
-		metrics.AvoidedCostMinor += outcome.AvoidedCostMinor
+		avoided += outcome.AvoidedCostMinor
+	}
+	// Exactly one currency is aggregatable. Zero or many is not, and a
+	// cross-currency sum must never be published.
+	if len(currencies) == 1 {
+		for code := range currencies {
+			metrics.Currency = code
+		}
+		metrics.AvoidedCostMinor = avoided
 	}
 	metrics.Precision = ratio(metrics.SuccessfulPredictions, metrics.EvaluatedPredictions)
 	metrics.FalsePositiveRate = ratio(metrics.FalsePositives, metrics.EvaluatedPredictions)

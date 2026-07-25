@@ -64,6 +64,9 @@ type (
 	OperationalCaseDetail     = shared.OperationalCaseDetail
 	DecisionTrustMetrics      = shared.DecisionTrustMetrics
 	TrustBreakdown            = shared.TrustBreakdown
+	CreateTrustShare          = shared.CreateTrustShare
+	TrustShareLink            = shared.TrustShareLink
+	PublicTrustReport         = shared.PublicTrustReport
 	WebhookIntegration        = shared.WebhookIntegration
 	CreateWebhookIntegration  = shared.CreateWebhookIntegration
 	WebhookIntegrationCreated = shared.WebhookIntegrationCreated
@@ -96,6 +99,9 @@ const (
 	BusinessMCPDailyReadLimit   = shared.BusinessMCPDailyReadLimit
 	BusinessMCPDailyActionLimit = shared.BusinessMCPDailyActionLimit
 	BusinessAssistantDailyLimit = shared.BusinessAssistantDailyLimit
+	TrustShareDefaultTTLHours   = shared.TrustShareDefaultTTLHours
+	TrustShareMaxTTLHours       = shared.TrustShareMaxTTLHours
+	TrustLowSampleThreshold     = shared.TrustLowSampleThreshold
 )
 
 var IsPaidPlan = shared.IsPaidPlan

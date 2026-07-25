@@ -351,7 +351,23 @@ func (s *PostgresStore) TrustMetrics(ctx context.Context, accountID string) (dom
 	if err := rows.Err(); err != nil {
 		return domain.DecisionTrustMetrics{}, fmt.Errorf("iterate trust decisions: %w", err)
 	}
-	return calculateTrust(items, s.now().UTC()), nil
+	caseRows, err := s.pool.Query(ctx, `select id::text, coalesce(sla_currency, '') from operational_cases where account_id = $1`, accountID)
+	if err != nil {
+		return domain.DecisionTrustMetrics{}, fmt.Errorf("query trust case currencies: %w", err)
+	}
+	defer caseRows.Close()
+	currencyByCase := make(map[string]string)
+	for caseRows.Next() {
+		var id, currency string
+		if err := caseRows.Scan(&id, &currency); err != nil {
+			return domain.DecisionTrustMetrics{}, fmt.Errorf("scan trust case currency: %w", err)
+		}
+		currencyByCase[id] = currency
+	}
+	if err := caseRows.Err(); err != nil {
+		return domain.DecisionTrustMetrics{}, fmt.Errorf("iterate trust case currencies: %w", err)
+	}
+	return calculateTrust(items, currencyByCase, s.now().UTC()), nil
 }
 
 const caseSelect = `

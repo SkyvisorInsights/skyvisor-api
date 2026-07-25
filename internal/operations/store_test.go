@@ -90,3 +90,54 @@ func TestMemoryStoreEnforcesAccountIsolation(t *testing.T) {
 		t.Fatalf("cross-account list returned %d cases", len(items))
 	}
 }
+
+func TestCalculateTrustSingleCurrency(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0).UTC()
+	items := []domain.DecisionRecord{
+		{
+			ID: "d1", CaseID: "c1", SignalObservedAt: now.Add(-30 * time.Minute),
+			Action:  &domain.DecisionAction{Decision: "executed"},
+			Outcome: &domain.DecisionOutcome{PredictionResult: "occurred", ActionResult: "succeeded", OccurredAt: now, AvoidedCostMinor: 5000},
+		},
+	}
+	got := calculateTrust(items, map[string]string{"c1": "GBP"}, now)
+	if got.Currency != "GBP" {
+		t.Errorf("currency = %q, want GBP", got.Currency)
+	}
+	if got.AvoidedCostMinor != 5000 {
+		t.Errorf("avoided = %d, want 5000", got.AvoidedCostMinor)
+	}
+}
+
+func TestCalculateTrustMixedCurrencySuppressesMoney(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0).UTC()
+	items := []domain.DecisionRecord{
+		{
+			ID: "d1", CaseID: "c1", SignalObservedAt: now.Add(-30 * time.Minute),
+			Outcome: &domain.DecisionOutcome{PredictionResult: "occurred", OccurredAt: now, AvoidedCostMinor: 5000},
+		},
+		{
+			ID: "d2", CaseID: "c2", SignalObservedAt: now.Add(-30 * time.Minute),
+			Outcome: &domain.DecisionOutcome{PredictionResult: "occurred", OccurredAt: now, AvoidedCostMinor: 7000},
+		},
+	}
+	got := calculateTrust(items, map[string]string{"c1": "GBP", "c2": "EUR"}, now)
+	if got.Currency != "" {
+		t.Errorf("currency = %q, want empty for mixed currencies", got.Currency)
+	}
+	if got.AvoidedCostMinor != 0 {
+		t.Errorf("avoided = %d, want 0 so no cross-currency sum is published", got.AvoidedCostMinor)
+	}
+	if got.EvaluatedPredictions != 2 {
+		t.Errorf("evaluated = %d, want 2; suppressing money must not suppress ratios", got.EvaluatedPredictions)
+	}
+}
+
+func TestCalculateTrustNoCurrencyKnown(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0).UTC()
+	items := []domain.DecisionRecord{{ID: "d1", CaseID: "c1"}}
+	got := calculateTrust(items, map[string]string{}, now)
+	if got.Currency != "" || got.AvoidedCostMinor != 0 {
+		t.Errorf("got currency=%q avoided=%d, want empty and 0", got.Currency, got.AvoidedCostMinor)
+	}
+}
