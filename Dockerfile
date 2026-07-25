@@ -6,7 +6,7 @@ RUN apk add --no-cache ca-certificates git
 COPY go.mod go.sum ./
 RUN --mount=type=secret,id=git_token,required=true \
     git config --global url."https://x-access-token:$(cat /run/secrets/git_token)@github.com/".insteadOf "https://github.com/" \
-    && GOPRIVATE=github.com/FACorreiaa/* go mod download \
+    && GOPRIVATE=github.com/SkyvisorInsights/* go mod download \
     && git config --global --unset-all url."https://x-access-token:$(cat /run/secrets/git_token)@github.com/".insteadOf
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/skyvisor-api ./cmd/api

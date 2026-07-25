@@ -6,12 +6,12 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/accounts"
-	"github.com/FACorreiaa/skyvisor-api/internal/aviation"
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
-	"github.com/FACorreiaa/skyvisor-api/internal/shares"
-	"github.com/FACorreiaa/skyvisor-api/internal/teams"
-	"github.com/FACorreiaa/skyvisor-api/internal/watches"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/accounts"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/aviation"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/shares"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/teams"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/watches"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 )

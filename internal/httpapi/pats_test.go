@@ -8,14 +8,14 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/accounts"
-	"github.com/FACorreiaa/skyvisor-api/internal/billing"
-	"github.com/FACorreiaa/skyvisor-api/internal/devices"
-	"github.com/FACorreiaa/skyvisor-api/internal/operations"
-	"github.com/FACorreiaa/skyvisor-api/internal/pats"
-	"github.com/FACorreiaa/skyvisor-api/internal/shares"
-	"github.com/FACorreiaa/skyvisor-api/internal/trips"
-	"github.com/FACorreiaa/skyvisor-api/internal/watches"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/accounts"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/billing"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/devices"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/operations"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/pats"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/shares"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/trips"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/watches"
 )
 
 func testRouterWithPATs(store pats.Store) http.Handler {

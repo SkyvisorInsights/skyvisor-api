@@ -5,9 +5,9 @@ import (
 	"errors"
 	"log/slog"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/accounts"
-	"github.com/FACorreiaa/skyvisor-api/internal/aviation"
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/accounts"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/aviation"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 )
 
 // AutoStart creates watches for trip segments up to the account's entitlement.

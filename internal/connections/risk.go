@@ -3,7 +3,7 @@ package connections
 import (
 	"time"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 )
 
 const (
@@ -125,11 +125,11 @@ func departureAirport(segment domain.TripSegment) string {
 
 func mergeRisk(current, next string) string {
 	rank := map[string]int{
-		"":                     0,
-		domain.RiskOK:          1,
-		domain.RiskUnknown:     2,
-		domain.RiskTight:       3,
-		domain.RiskMissLikely:  4,
+		"":                    0,
+		domain.RiskOK:         1,
+		domain.RiskUnknown:    2,
+		domain.RiskTight:      3,
+		domain.RiskMissLikely: 4,
 	}
 	if rank[next] > rank[current] {
 		return next

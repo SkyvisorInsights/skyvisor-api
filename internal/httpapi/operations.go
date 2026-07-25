@@ -4,10 +4,10 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/accounts"
-	"github.com/FACorreiaa/skyvisor-api/internal/services"
-	"github.com/FACorreiaa/skyvisor-api/internal/trips"
-	"github.com/FACorreiaa/skyvisor-api/internal/watches"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/accounts"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/services"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/trips"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/watches"
 )
 
 func operationsDashboardHandler(watchStore watches.Store, tripStore trips.Store) http.HandlerFunc {

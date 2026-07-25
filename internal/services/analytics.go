@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/aviation"
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/aviation"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 )
 
 // Analytics builds performance reports from provider flight samples.

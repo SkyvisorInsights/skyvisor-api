@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 	"github.com/google/uuid"
 )
 
@@ -216,17 +216,17 @@ func SnapshotEqual(a, b *domain.Flight) bool {
 
 func alertFingerprint(flight *domain.Flight) map[string]any {
 	return map[string]any{
-		"status":                 flight.Status,
-		"departure_gate":         flight.DepartureGate,
-		"departure_terminal":     flight.DepartureTerminal,
-		"departure_delay":        flight.DepartureDelayMinutes,
-		"arrival_gate":           flight.ArrivalGate,
-		"arrival_terminal":       flight.ArrivalTerminal,
-		"arrival_baggage":        flight.ArrivalBaggage,
-		"arrival_delay":          flight.ArrivalDelayMinutes,
-		"estimated_departure":    flight.EstimatedDeparture.UTC().Format(time.RFC3339),
-		"estimated_arrival":      flight.EstimatedArrival.UTC().Format(time.RFC3339),
-		"aircraft_registration":  flight.AircraftRegistration,
+		"status":                flight.Status,
+		"departure_gate":        flight.DepartureGate,
+		"departure_terminal":    flight.DepartureTerminal,
+		"departure_delay":       flight.DepartureDelayMinutes,
+		"arrival_gate":          flight.ArrivalGate,
+		"arrival_terminal":      flight.ArrivalTerminal,
+		"arrival_baggage":       flight.ArrivalBaggage,
+		"arrival_delay":         flight.ArrivalDelayMinutes,
+		"estimated_departure":   flight.EstimatedDeparture.UTC().Format(time.RFC3339),
+		"estimated_arrival":     flight.EstimatedArrival.UTC().Format(time.RFC3339),
+		"aircraft_registration": flight.AircraftRegistration,
 	}
 }
 

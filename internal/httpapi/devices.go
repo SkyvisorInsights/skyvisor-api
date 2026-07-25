@@ -5,9 +5,9 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/accounts"
-	"github.com/FACorreiaa/skyvisor-api/internal/devices"
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/accounts"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/devices"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 )
 
 func registerDevice(store devices.Store) http.HandlerFunc {

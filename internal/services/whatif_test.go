@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
-	"github.com/FACorreiaa/skyvisor-api/internal/trips"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/trips"
 )
 
 func TestWhatIfDelayWorsensConnection(t *testing.T) {

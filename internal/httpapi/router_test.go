@@ -13,17 +13,17 @@ import (
 
 	"strings"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/accounts"
-	"github.com/FACorreiaa/skyvisor-api/internal/assistant"
-	"github.com/FACorreiaa/skyvisor-api/internal/auth"
-	"github.com/FACorreiaa/skyvisor-api/internal/aviation"
-	"github.com/FACorreiaa/skyvisor-api/internal/billing"
-	"github.com/FACorreiaa/skyvisor-api/internal/devices"
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
-	"github.com/FACorreiaa/skyvisor-api/internal/operations"
-	"github.com/FACorreiaa/skyvisor-api/internal/shares"
-	"github.com/FACorreiaa/skyvisor-api/internal/trips"
-	"github.com/FACorreiaa/skyvisor-api/internal/watches"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/accounts"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/assistant"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/auth"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/aviation"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/billing"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/devices"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/operations"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/shares"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/trips"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/watches"
 )
 
 type fakeVerifier struct{}

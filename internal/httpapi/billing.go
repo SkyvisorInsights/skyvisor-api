@@ -6,11 +6,11 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/accounts"
-	"github.com/FACorreiaa/skyvisor-api/internal/auth"
-	"github.com/FACorreiaa/skyvisor-api/internal/billing"
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
-	"github.com/FACorreiaa/skyvisor-api/internal/watches"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/accounts"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/auth"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/billing"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/watches"
 )
 
 func createCheckout(service *billing.Service, accountsStore accounts.Store) http.HandlerFunc {

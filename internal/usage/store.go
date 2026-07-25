@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 )
 
 var ErrLimitReached = errors.New("usage limit reached")

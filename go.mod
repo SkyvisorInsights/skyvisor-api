@@ -1,4 +1,4 @@
-module github.com/FACorreiaa/skyvisor-api
+module github.com/SkyvisorInsights/skyvisor-api
 
 go 1.26.5
 
@@ -55,4 +55,4 @@ require (
 	google.golang.org/protobuf v1.36.11 // indirect
 )
 
-require github.com/FACorreiaa/skyvisor-go-shared v0.1.0
+require github.com/SkyvisorInsights/skyvisor-go-shared v0.2.0

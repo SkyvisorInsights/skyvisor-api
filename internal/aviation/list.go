@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 )
 
 // ListQuery filters live/scheduled flights from the provider.

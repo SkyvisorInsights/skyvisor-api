@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 	"github.com/google/uuid"
 )
 
@@ -19,9 +19,9 @@ type Store interface {
 }
 
 type MemoryStore struct {
-	mu      sync.Mutex
-	byAcct  map[string]map[string]domain.PushDevice
-	now     func() time.Time
+	mu     sync.Mutex
+	byAcct map[string]map[string]domain.PushDevice
+	now    func() time.Time
 }
 
 func NewMemoryStore() *MemoryStore {

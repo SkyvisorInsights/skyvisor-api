@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/accounts"
-	"github.com/FACorreiaa/skyvisor-api/internal/auth"
-	"github.com/FACorreiaa/skyvisor-api/internal/pats"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/accounts"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/auth"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/pats"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 )

@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/accounts"
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
-	"github.com/FACorreiaa/skyvisor-api/internal/integrations"
-	"github.com/FACorreiaa/skyvisor-api/internal/operations"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/accounts"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/integrations"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/operations"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 )

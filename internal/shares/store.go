@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 )
 
 var ErrNotFound = errors.New("share link not found")

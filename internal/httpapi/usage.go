@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/accounts"
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
-	"github.com/FACorreiaa/skyvisor-api/internal/usage"
-	"github.com/FACorreiaa/skyvisor-api/internal/watches"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/accounts"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/usage"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/watches"
 )
 
 // mcpMetering increments MCP read/action counters when X-SkyVisor-Client: mcp.

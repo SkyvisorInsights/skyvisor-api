@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 )
 
 const groundedSystemPrompt = `You are SkyVisor, a concise travel disruption co-pilot.

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/database"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/database"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

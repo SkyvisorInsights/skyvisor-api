@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/database"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/database"
 )
 
 func run() error {

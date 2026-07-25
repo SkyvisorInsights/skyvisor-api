@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/assistant"
-	"github.com/FACorreiaa/skyvisor-api/internal/aviation"
-	"github.com/FACorreiaa/skyvisor-api/internal/connections"
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
-	"github.com/FACorreiaa/skyvisor-api/internal/trips"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/assistant"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/aviation"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/connections"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/trips"
 )
 
 // WhatIf evaluates delay scenarios against a saved trip without persisting.

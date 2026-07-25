@@ -3,8 +3,8 @@ package services
 import (
 	"context"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/aviation"
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/aviation"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 )
 
 // Flights is the shared flight business façade used by HTTP handlers (and later jobs/MCP).

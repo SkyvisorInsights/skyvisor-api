@@ -5,17 +5,17 @@ import (
 	"sync"
 	"time"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 )
 
 // CachedSource wraps a Source with a short TTL cache and a simple rate gate.
 // It is safe for concurrent use.
 type CachedSource struct {
-	inner   Source
-	ttl     time.Duration
-	minGap  time.Duration
-	mu      sync.Mutex
-	entries map[string]cacheEntry
+	inner    Source
+	ttl      time.Duration
+	minGap   time.Duration
+	mu       sync.Mutex
+	entries  map[string]cacheEntry
 	lastCall time.Time
 }
 

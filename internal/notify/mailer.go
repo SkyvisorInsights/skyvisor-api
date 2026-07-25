@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 )
 
 // Mailer delivers flight-change alerts to a traveler's inbox.

@@ -3,7 +3,7 @@ package usage
 import (
 	"testing"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 )
 
 func TestMemoryStoreLimits(t *testing.T) {

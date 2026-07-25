@@ -2,7 +2,7 @@
 // stable import path while the JSON contract lives in one module.
 package domain
 
-import shared "github.com/FACorreiaa/skyvisor-go-shared/domain"
+import shared "github.com/SkyvisorInsights/skyvisor-go-shared/domain"
 
 type (
 	FlightLive                = shared.FlightLive

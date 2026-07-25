@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 )
 
 // Hub fans out StreamEvents to authenticated SSE subscribers by account ID.

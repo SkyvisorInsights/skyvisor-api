@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 )
 
 var ErrNoItinerary = errors.New("no itinerary found in the provided text")

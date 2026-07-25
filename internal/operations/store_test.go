@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 )
 
 func TestMemoryStoreDecisionLifecycleAndTrust(t *testing.T) {

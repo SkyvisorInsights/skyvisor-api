@@ -5,13 +5,13 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/FACorreiaa/skyvisor-api/internal/accounts"
-	"github.com/FACorreiaa/skyvisor-api/internal/aviation"
-	"github.com/FACorreiaa/skyvisor-api/internal/devices"
-	"github.com/FACorreiaa/skyvisor-api/internal/domain"
-	"github.com/FACorreiaa/skyvisor-api/internal/events"
-	"github.com/FACorreiaa/skyvisor-api/internal/notify"
-	"github.com/FACorreiaa/skyvisor-api/internal/push"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/accounts"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/aviation"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/devices"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/events"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/notify"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/push"
 )
 
 // Worker polls active watches and publishes change events to the SSE hub,
