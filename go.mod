@@ -55,4 +55,4 @@ require (
 	google.golang.org/protobuf v1.36.11 // indirect
 )
 
-require github.com/SkyvisorInsights/skyvisor-go-shared v0.2.0
+require github.com/SkyvisorInsights/skyvisor-go-shared v0.3.0
