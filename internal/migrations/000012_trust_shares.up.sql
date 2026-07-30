@@ -3,7 +3,7 @@
 -- raw DecisionTrustMetrics are never persisted here.
 create table trust_shares (
     token text primary key,
-    account_id text not null,
+    account_id uuid not null references accounts (id) on delete cascade,
     label text not null default '',
     include_financials boolean not null default false,
     report jsonb not null,
