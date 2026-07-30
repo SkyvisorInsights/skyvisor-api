@@ -654,6 +654,30 @@ paths:
           description: Share link expired
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /public/trust-shares/{token}:
+    get:
+      operationId: getPublicTrustReport
+      security: []
+      summary: Unauthenticated, redacted trust report for a published share link
+      description: >-
+        Responds with X-Robots-Tag: noindex, nofollow and Cache-Control: no-store
+        headers. The 404 response body is deliberately identical for unknown,
+        revoked, and expired tokens, so a caller cannot distinguish those cases.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Redacted trust report snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicTrustReport"
+        "404":
+          description: Trust report not found (unknown, revoked, and expired tokens are indistinguishable)
   /v1/billing/webhook:
     post:
       operationId: stripeWebhook
@@ -972,6 +996,72 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "402":
           description: Business plan required
+  /v1/operations/trust/share:
+    post:
+      operationId: createTrustShare
+      summary: Publish a redacted, revocable trust report snapshot
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTrustShare"
+      responses:
+        "201":
+          description: Trust share created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrustShareLink"
+        "400":
+          description: ttl_hours must be between 1 and 720 (invalid_ttl_hours)
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "402":
+          description: Business plan required
+        "503":
+          description: Trust sharing is not configured
+  /v1/operations/trust/shares:
+    get:
+      operationId: listTrustShares
+      summary: List trust share links created by the authenticated account
+      responses:
+        "200":
+          description: Trust share links
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TrustShareLink"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "402":
+          description: Business plan required
+  /v1/trust-shares/{token}:
+    delete:
+      operationId: revokeTrustShare
+      summary: Revoke a trust share link
+      description: A token belonging to another account is reported as 404 so a caller cannot confirm that it exists.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Trust share revoked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "402":
+          description: Business plan required
+        "404":
+          description: Trust share not found
   /v1/integrations/webhooks:
     get:
       operationId: listWebhookIntegrations
@@ -2358,11 +2448,89 @@ components:
         avoided_cost_minor:
           type: integer
           format: int64
+        currency:
+          type: string
+          description: ISO 4217 currency code for avoided_cost_minor. Absent when avoided cost is not renderable (mixed or unknown currencies).
         breakdowns:
           type: array
           items:
             $ref: "#/components/schemas/TrustBreakdown"
         generated_at:
+          type: string
+          format: date-time
+    CreateTrustShare:
+      type: object
+      description: Request body to publish a new trust share link. All fields are optional; omitting ttl_hours defaults to 168 hours (7 days).
+      properties:
+        label:
+          type: string
+          description: Optional caller-supplied label shown in the trust share list.
+        include_financials:
+          type: boolean
+          description: Whether avoided_cost_minor and currency are included in the published report. Defaults to false (withheld).
+        ttl_hours:
+          type: integer
+          minimum: 1
+          maximum: 720
+          description: Hours until the share link expires. Omitted or zero defaults to 168 (7 days).
+    TrustShareLink:
+      type: object
+      required: [token, include_financials, url_path, generated_at, expires_at, created_at]
+      properties:
+        token:
+          type: string
+        label:
+          type: string
+        include_financials:
+          type: boolean
+        url_path:
+          type: string
+          description: 'Path (relative to the API host) serving the public report, e.g. /public/trust-shares/{token}.'
+        generated_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+    PublicTrustReport:
+      type: object
+      description: Unauthenticated, redacted view of a trust snapshot. Financial fields are omitted entirely when the publisher withheld financials.
+      required: [evaluated_predictions, executed_actions, precision, false_positive_rate, median_lead_time_minutes, action_success_rate, generated_at, expires_at]
+      properties:
+        label:
+          type: string
+        evaluated_predictions:
+          type: integer
+        executed_actions:
+          type: integer
+        precision:
+          type: number
+        false_positive_rate:
+          type: number
+        median_lead_time_minutes:
+          type: number
+        action_success_rate:
+          type: number
+        avoided_cost_minor:
+          type: integer
+          format: int64
+          nullable: true
+          description: Absent when the publisher withheld financials (include_financials=false on the share). A present value of 0 means the account tracked activity but avoided no cost — distinct from withholding, which omits the field entirely.
+        currency:
+          type: string
+          description: ISO 4217 currency code for avoided_cost_minor. Absent whenever avoided_cost_minor is absent.
+        breakdowns:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrustBreakdown"
+          description: Per-dimension precision and false-positive-rate breakdowns. Absent when the publisher withheld financials.
+        generated_at:
+          type: string
+          format: date-time
+        expires_at:
           type: string
           format: date-time
     WebhookIntegration:
