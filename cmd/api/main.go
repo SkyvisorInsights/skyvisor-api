@@ -31,6 +31,7 @@ import (
 	"github.com/SkyvisorInsights/skyvisor-api/internal/teams"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/telemetry"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/trips"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/trustshares"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/usage"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/watches"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -173,6 +174,7 @@ func run(ctx context.Context) error {
 		Teams:        teams.NewPostgresStore(pool),
 		Usage:        usage.NewPostgresStore(pool),
 		Operations:   operations.NewPostgresStore(pool),
+		TrustShares:  trustshares.NewPostgresStore(pool),
 		Integrations: integrationService,
 		PATs:         pats.NewPostgresStore(pool),
 		Flights:      flightSource,

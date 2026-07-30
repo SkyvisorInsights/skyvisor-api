@@ -23,6 +23,7 @@ import (
 	"github.com/SkyvisorInsights/skyvisor-api/internal/operations"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/shares"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/trips"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/trustshares"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/watches"
 )
 
@@ -74,17 +75,18 @@ func testRouter() http.Handler {
 
 func testRouterWithFlights(flights aviation.Source) http.Handler {
 	return New(Dependencies{
-		Auth:       fakeVerifier{},
-		Accounts:   accounts.NewMemoryStore(),
-		Trips:      trips.NewMemoryStore(),
-		Watches:    watches.NewMemoryStore(),
-		Shares:     shares.NewMemoryStore(),
-		Devices:    devices.NewMemoryStore(),
-		Operations: operations.NewMemoryStore(),
-		Flights:    flights,
-		Importer:   fakeImporter{},
-		Billing:    billing.New(billing.Config{DevMode: true}),
-		Ready:      func(context.Context) error { return nil },
+		Auth:        fakeVerifier{},
+		Accounts:    accounts.NewMemoryStore(),
+		Trips:       trips.NewMemoryStore(),
+		Watches:     watches.NewMemoryStore(),
+		Shares:      shares.NewMemoryStore(),
+		Devices:     devices.NewMemoryStore(),
+		Operations:  operations.NewMemoryStore(),
+		TrustShares: trustshares.NewMemoryStore(),
+		Flights:     flights,
+		Importer:    fakeImporter{},
+		Billing:     billing.New(billing.Config{DevMode: true}),
+		Ready:       func(context.Context) error { return nil },
 	})
 }
 

@@ -28,6 +28,7 @@ import (
 	"github.com/SkyvisorInsights/skyvisor-api/internal/shares"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/teams"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/trips"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/trustshares"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/usage"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/watches"
 	"github.com/getsentry/sentry-go"
@@ -48,6 +49,7 @@ type Dependencies struct {
 	Teams        teams.Store
 	Usage        usage.Store
 	Operations   operations.Store
+	TrustShares  trustshares.Store
 	Integrations *integrations.Service
 	PATs         pats.Store
 	Flights      aviation.Source
@@ -91,6 +93,8 @@ func New(deps Dependencies) http.Handler {
 	r.Post("/v1/billing/webhook", stripeWebhook(deps.Billing, deps.Accounts))
 	// Public pickup page for shared watches (no auth).
 	r.Get("/public/shares/{token}", publicShare(deps.Shares, deps.Flights))
+	// Public, revocable trust report snapshot (no auth).
+	r.Get("/public/trust-shares/{token}", publicTrustShare(deps.TrustShares))
 
 	r.Route("/v1", func(api chi.Router) {
 		api.Use(bearerAuth(deps.Auth, deps.PATs))
@@ -113,6 +117,9 @@ func New(deps Dependencies) http.Handler {
 		api.Post("/operations/cases/{id}/decisions/{decisionID}/action", recordDecisionAction(deps.Operations, deps.Integrations))
 		api.Post("/operations/cases/{id}/decisions/{decisionID}/outcome", recordDecisionOutcome(deps.Operations, deps.Integrations))
 		api.Get("/operations/trust", decisionTrustMetrics(deps.Operations))
+		api.Post("/operations/trust/share", createTrustShare(deps.Operations, deps.TrustShares))
+		api.Get("/operations/trust/shares", listTrustShares(deps.Operations, deps.TrustShares))
+		api.Delete("/trust-shares/{token}", revokeTrustShare(deps.Operations, deps.TrustShares))
 		api.Get("/integrations/webhooks", listWebhookIntegrations(deps.Integrations))
 		api.Post("/integrations/webhooks", createWebhookIntegration(deps.Integrations))
 		api.Delete("/integrations/webhooks/{id}", deleteWebhookIntegration(deps.Integrations))
