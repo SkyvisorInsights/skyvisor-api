@@ -13,13 +13,17 @@ import (
 	"github.com/google/uuid"
 )
 
-var ErrNotFound = errors.New("watch not found")
-var ErrInvalidAccount = errors.New("watch account is required")
-var ErrAlreadyWatching = errors.New("flight is already being watched")
-var ErrLimitReached = errors.New("watch limit reached")
+var (
+	ErrNotFound        = errors.New("watch not found")
+	ErrInvalidAccount  = errors.New("watch account is required")
+	ErrAlreadyWatching = errors.New("flight is already being watched")
+	ErrLimitReached    = errors.New("watch limit reached")
+)
 
-const StatusActive = "active"
-const StatusStopped = "stopped"
+const (
+	StatusActive  = "active"
+	StatusStopped = "stopped"
+)
 
 type Store interface {
 	List(context.Context, string) ([]domain.Watch, error)

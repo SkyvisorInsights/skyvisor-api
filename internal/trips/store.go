@@ -12,8 +12,10 @@ import (
 	"github.com/google/uuid"
 )
 
-var ErrNotFound = errors.New("trip not found")
-var ErrInvalidAccount = errors.New("trip account is required")
+var (
+	ErrNotFound       = errors.New("trip not found")
+	ErrInvalidAccount = errors.New("trip account is required")
+)
 
 type Store interface {
 	List(context.Context, string) ([]domain.Trip, error)

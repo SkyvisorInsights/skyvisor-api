@@ -9,9 +9,8 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
-	"testing"
-
 	"strings"
+	"testing"
 
 	"github.com/SkyvisorInsights/skyvisor-api/internal/accounts"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/assistant"

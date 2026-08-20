@@ -13,13 +13,15 @@ import (
 	"github.com/google/uuid"
 )
 
-var ErrNotFound = errors.New("team not found")
-var ErrAlreadyMember = errors.New("already a team member")
-var ErrAlreadyOwnsTeam = errors.New("account already owns a team")
-var ErrSeatLimit = errors.New("team seat limit reached")
-var ErrNotBusiness = errors.New("business plan required")
-var ErrInvalidInvite = errors.New("invalid invite code")
-var ErrNotMember = errors.New("not a team member")
+var (
+	ErrNotFound        = errors.New("team not found")
+	ErrAlreadyMember   = errors.New("already a team member")
+	ErrAlreadyOwnsTeam = errors.New("account already owns a team")
+	ErrSeatLimit       = errors.New("team seat limit reached")
+	ErrNotBusiness     = errors.New("business plan required")
+	ErrInvalidInvite   = errors.New("invalid invite code")
+	ErrNotMember       = errors.New("not a team member")
+)
 
 type Store interface {
 	Create(ctx context.Context, ownerAccountID string, name string) (domain.Team, error)

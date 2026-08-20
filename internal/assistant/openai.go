@@ -138,5 +138,7 @@ func (c *OpenAICompatible) complete(ctx context.Context, input chatRequest) (str
 	return answer, nil
 }
 
-var _ Service = (*OpenAICompatible)(nil)
-var _ Importer = (*OpenAICompatible)(nil)
+var (
+	_ Service  = (*OpenAICompatible)(nil)
+	_ Importer = (*OpenAICompatible)(nil)
+)

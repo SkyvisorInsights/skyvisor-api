@@ -12,8 +12,10 @@ import (
 	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 )
 
-var ErrNotFound = errors.New("share link not found")
-var ErrExpired = errors.New("share link expired")
+var (
+	ErrNotFound = errors.New("share link not found")
+	ErrExpired  = errors.New("share link expired")
+)
 
 const defaultTTL = 48 * time.Hour
 

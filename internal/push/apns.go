@@ -149,7 +149,7 @@ func (a *APNS) SendAlert(ctx context.Context, device domain.PushDevice, title, b
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	if resp.StatusCode >= 300 {
 		return fmt.Errorf("apns status %d: %s", resp.StatusCode, strings.TrimSpace(string(respBody)))

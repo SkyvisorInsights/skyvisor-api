@@ -11,8 +11,10 @@ import (
 	"github.com/google/uuid"
 )
 
-var ErrInvalidIdentity = errors.New("identity issuer and subject are required")
-var ErrNotFound = errors.New("account not found")
+var (
+	ErrInvalidIdentity = errors.New("identity issuer and subject are required")
+	ErrNotFound        = errors.New("account not found")
+)
 
 // Identity is one external OIDC identity (issuer + subject pair). Several
 // identities may map to the same internal account.

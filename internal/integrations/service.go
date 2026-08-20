@@ -237,6 +237,7 @@ func (s *MemoryStore) Create(_ context.Context, accountID string, item domain.We
 	s.items[item.ID] = integrationRecord{accountID, item}
 	return item, nil
 }
+
 func (s *MemoryStore) List(_ context.Context, accountID string) ([]domain.WebhookIntegration, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -251,6 +252,7 @@ func (s *MemoryStore) List(_ context.Context, accountID string) ([]domain.Webhoo
 	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.Before(out[j].CreatedAt) })
 	return out, nil
 }
+
 func (s *MemoryStore) Get(_ context.Context, accountID, id string) (domain.WebhookIntegration, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -260,6 +262,7 @@ func (s *MemoryStore) Get(_ context.Context, accountID, id string) (domain.Webho
 	}
 	return rec.item, nil
 }
+
 func (s *MemoryStore) Delete(_ context.Context, accountID, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -270,6 +273,7 @@ func (s *MemoryStore) Delete(_ context.Context, accountID, id string) error {
 	delete(s.items, id)
 	return nil
 }
+
 func (s *MemoryStore) RecordDelivery(_ context.Context, accountID string, d domain.WebhookDelivery) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -293,6 +297,7 @@ func (s *PostgresStore) Create(ctx context.Context, accountID string, item domai
 	_, err := s.pool.Exec(ctx, `insert into webhook_integrations (id,account_id,name,url,events,enabled,created_at,updated_at) values ($1,$2,$3,$4,$5,$6,$7,$8)`, item.ID, accountID, item.Name, item.URL, events, item.Enabled, item.CreatedAt, item.UpdatedAt)
 	return item, err
 }
+
 func (s *PostgresStore) List(ctx context.Context, accountID string) ([]domain.WebhookIntegration, error) {
 	rows, err := s.pool.Query(ctx, webhookSelect+` where account_id=$1 order by created_at`, accountID)
 	if err != nil {
@@ -309,6 +314,7 @@ func (s *PostgresStore) List(ctx context.Context, accountID string) ([]domain.We
 	}
 	return out, rows.Err()
 }
+
 func (s *PostgresStore) Get(ctx context.Context, accountID, id string) (domain.WebhookIntegration, error) {
 	item, err := scanWebhook(s.pool.QueryRow(ctx, webhookSelect+` where account_id=$1 and id=$2`, accountID, id))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -316,6 +322,7 @@ func (s *PostgresStore) Get(ctx context.Context, accountID, id string) (domain.W
 	}
 	return item, err
 }
+
 func (s *PostgresStore) Delete(ctx context.Context, accountID, id string) error {
 	tag, err := s.pool.Exec(ctx, `delete from webhook_integrations where account_id=$1 and id=$2`, accountID, id)
 	if err == nil && tag.RowsAffected() == 0 {
@@ -323,6 +330,7 @@ func (s *PostgresStore) Delete(ctx context.Context, accountID, id string) error 
 	}
 	return err
 }
+
 func (s *PostgresStore) RecordDelivery(ctx context.Context, accountID string, d domain.WebhookDelivery) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -351,5 +359,7 @@ func scanWebhook(row interface{ Scan(...any) error }) (domain.WebhookIntegration
 	return item, err
 }
 
-var _ Store = (*MemoryStore)(nil)
-var _ Store = (*PostgresStore)(nil)
+var (
+	_ Store = (*MemoryStore)(nil)
+	_ Store = (*PostgresStore)(nil)
+)

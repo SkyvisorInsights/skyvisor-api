@@ -66,7 +66,7 @@ func optionalShareLabel(r *http.Request) string {
 	if r.Body == nil {
 		return ""
 	}
-	defer r.Body.Close()
+	defer func() { _ = r.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(r.Body, 4096))
 	if err != nil || len(strings.TrimSpace(string(body))) == 0 {
 		return ""

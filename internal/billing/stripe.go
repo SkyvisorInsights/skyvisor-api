@@ -16,18 +16,20 @@ import (
 	"time"
 )
 
-var ErrNotConfigured = errors.New("stripe billing is not configured")
-var ErrInvalidWebhook = errors.New("invalid stripe webhook signature")
-var ErrPortalUnavailable = errors.New("customer portal requires an existing Stripe customer")
+var (
+	ErrNotConfigured     = errors.New("stripe billing is not configured")
+	ErrInvalidWebhook    = errors.New("invalid stripe webhook signature")
+	ErrPortalUnavailable = errors.New("customer portal requires an existing Stripe customer")
+)
 
 // Config holds Stripe Checkout settings. When SecretKey is empty the service
 // is disabled and only dev activation may apply.
 type Config struct {
-	SecretKey     string
-	WebhookSecret string
-	PriceID       string
-	SuccessURL    string
-	CancelURL     string
+	SecretKey       string
+	WebhookSecret   string
+	PriceID         string
+	SuccessURL      string
+	CancelURL       string
 	PortalReturnURL string
 	// AllowPromotionCodes enables Stripe promo codes on Checkout.
 	AllowPromotionCodes bool
@@ -155,7 +157,7 @@ func (s *Service) postForm(ctx context.Context, endpoint string, form url.Values
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("stripe request failed (%d): %s", resp.StatusCode, strings.TrimSpace(string(body)))

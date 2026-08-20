@@ -10,8 +10,10 @@ import (
 	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 )
 
-var ErrLimitReached = errors.New("usage limit reached")
-var ErrInvalidKind = errors.New("invalid usage kind")
+var (
+	ErrLimitReached = errors.New("usage limit reached")
+	ErrInvalidKind  = errors.New("invalid usage kind")
+)
 
 // Store tracks per-account UTC-day usage counters.
 type Store interface {

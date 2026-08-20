@@ -15,8 +15,10 @@ import (
 	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 )
 
-var ErrUnavailable = errors.New("aviation provider is not configured")
-var ErrNotFound = errors.New("flight not found")
+var (
+	ErrUnavailable = errors.New("aviation provider is not configured")
+	ErrNotFound    = errors.New("flight not found")
+)
 
 type Source interface {
 	Flight(context.Context, string) (domain.Flight, error)
@@ -69,7 +71,7 @@ func (c *Client) queryFlights(ctx context.Context, params url.Values) ([]provide
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("aviation provider status %d", resp.StatusCode)
 	}

@@ -74,5 +74,7 @@ func (g *Gemini) ExtractItinerary(ctx context.Context, text string) (Itinerary, 
 
 func ptr[T any](value T) *T { return &value }
 
-var _ Service = (*Gemini)(nil)
-var _ Importer = (*Gemini)(nil)
+var (
+	_ Service  = (*Gemini)(nil)
+	_ Importer = (*Gemini)(nil)
+)

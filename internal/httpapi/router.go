@@ -657,8 +657,10 @@ func bearerToken(header string) (string, bool) {
 	return parts[1], true
 }
 
-var flightNumberPattern = regexp.MustCompile(`^[A-Z0-9]{2,3}[0-9]{1,4}[A-Z]?$`)
-var iataAirportPattern = regexp.MustCompile(`^[A-Z]{3}$`)
+var (
+	flightNumberPattern = regexp.MustCompile(`^[A-Z0-9]{2,3}[0-9]{1,4}[A-Z]?$`)
+	iataAirportPattern  = regexp.MustCompile(`^[A-Z]{3}$`)
+)
 
 func normalizeTrip(input *domain.CreateTrip) error {
 	input.Name = strings.TrimSpace(input.Name)
@@ -719,11 +721,13 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, target any) error {
 	}
 	return nil
 }
+
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(value)
 }
+
 func writeError(w http.ResponseWriter, status int, code, message string) {
 	writeJSON(w, status, map[string]any{"error": map[string]string{"code": code, "message": message}})
 }
