@@ -58,6 +58,7 @@ func (a Account) Entitlements(activeWatches int) domain.Entitlements {
 		seatLimit = domain.BusinessTeamSeatLimit
 	}
 	mcpRead, mcpAction, assistant := usageLimitsForPlan(a.Plan)
+	situationTier, situationHistory := situationLimitsForPlan(a.Plan)
 	return domain.Entitlements{
 		Plan:                a.Plan,
 		WatchLimit:          limit,
@@ -73,6 +74,25 @@ func (a Account) Entitlements(activeWatches int) domain.Entitlements {
 		MCPDailyReadLimit:   mcpRead,
 		MCPDailyActionLimit: mcpAction,
 		AssistantDailyLimit: assistant,
+
+		SituationLayerTier:    situationTier,
+		SituationHistoryHours: situationHistory,
+		// Export writes somebody else's licensed data to a file the customer
+		// then controls, so it is gated more narrowly than reading it.
+		CanExportSituation: a.Plan == domain.PlanBusiness,
+	}
+}
+
+// situationLimitsForPlan maps a plan onto the situation layer tier it unlocks
+// and how far back it may read.
+func situationLimitsForPlan(plan domain.Plan) (tier string, historyHours int) {
+	switch plan {
+	case domain.PlanBusiness:
+		return domain.SituationTierBusiness, domain.BusinessSituationHistoryHours
+	case domain.PlanPro:
+		return domain.SituationTierPro, domain.ProSituationHistoryHours
+	default:
+		return domain.SituationTierCore, domain.FreeSituationHistoryHours
 	}
 }
 

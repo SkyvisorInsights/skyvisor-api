@@ -272,6 +272,185 @@ paths:
           description: Invalid IATA or direction
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+  /v1/situation/point:
+    get:
+      operationId: getSituationPoint
+      summary: Current conditions for one place
+      description: >
+        Give either lat and lon, or an ICAO aerodrome code. Blocks are fetched
+        concurrently under a single six-second budget and fail independently: a
+        slow or broken upstream degrades its own block rather than the response.
+
+
+        A block is absent when the caller's plan does not include it, and
+        present with freshness "unknown" when it could not be reached. Those are
+        different answers and a client should render them differently.
+
+
+        The aerodrome blocks (metar, taf) require a paid plan; the weather,
+        marine and air-quality blocks do not. That is backwards from intuition
+        and is a licensing constraint: Open-Meteo's free tier forbids commercial
+        use so it cannot sit behind a paid plan, while NOAA is US public domain
+        and can.
+      parameters:
+        - name: lat
+          in: query
+          description: Latitude. Must be given together with lon.
+          schema:
+            type: number
+            minimum: -90
+            maximum: 90
+        - name: lon
+          in: query
+          description: Longitude. Must be given together with lat.
+          schema:
+            type: number
+            minimum: -180
+            maximum: 180
+        - name: icao
+          in: query
+          description: Aerodrome code. The station report supplies the position.
+          schema:
+            type: string
+            example: LPPT
+      responses:
+        "200":
+          description: Conditions, with any unreachable block marked unknown
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SituationPoint"
+        "422":
+          description: No usable place named, or a half-given position
+        "503":
+          description: Point lookups are not enabled in this environment
+  /v1/situation/news:
+    get:
+      operationId: getSituationNews
+      summary: Global situation news rail
+      description: >
+        Keyset-paged, newest first. Paged by cursor rather than offset because
+        the rail is prepended to constantly and an offset page shifts under the
+        reader between requests. Ordering breaks ties on source id: the upstream
+        stamps articles to the quarter hour, so many share a timestamp exactly.
+
+
+        Available identically on every plan. That is a licensing constraint, not
+        a product decision: the rail is fed by GDELT, which is CC-BY-NC-SA 4.0
+        and forbids commercial use, so it must never sit behind a paid tier.
+      parameters:
+        - name: cursor
+          in: query
+          description: From a previous response's next_cursor. Omit for the newest page.
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+        - name: languages
+          in: query
+          description: Comma-separated BCP-47 codes. Omit for all languages.
+          schema:
+            type: string
+            example: en,fr
+        - name: countries
+          in: query
+          description: Comma-separated ISO 3166-1 alpha-2 codes.
+          schema:
+            type: string
+            example: US,GB
+        - name: categories
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One page of the rail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SituationNewsPage"
+        "422":
+          description: Unreadable cursor or malformed query
+        "503":
+          description: Situation monitoring is not enabled
+  /v1/situation/layers:
+    get:
+      operationId: listSituationLayers
+      summary: Global situation layer catalogue
+      description: >
+        Lists every layer this deployment knows about. Clients build their layer
+        rail from this rather than hardcoding a list, so a layer added
+        server-side appears without a client release. `entitled` and `available`
+        are distinct: `entitled` is false when the caller's plan does not unlock
+        the layer, `available` is false when the deployment has no credential
+        registered for the provider.
+      responses:
+        "200":
+          description: Layer catalogue
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SituationLayer"
+        "503":
+          description: Situation monitoring is not enabled
+  /v1/situation/layers/{layer}.geojson:
+    get:
+      operationId: getSituationLayerGeoJSON
+      summary: One situation layer as GeoJSON
+      description: >
+        Returns a bare GeoJSON FeatureCollection so a map client can consume the
+        URL directly. Each feature carries `properties.layer`, so one request can
+        back several map sources. Responses carry a weak ETag; conditional
+        requests are answered with 304.
+      parameters:
+        - name: layer
+          in: path
+          required: true
+          schema:
+            type: string
+            example: sigmet.intl
+        - name: bbox
+          in: query
+          description: Viewport as minLon,minLat,maxLon,maxLat.
+          schema:
+            type: string
+            example: "-10,35,30,60"
+        - name: since
+          in: query
+          description: RFC3339. Clamped to the plan's history window.
+          schema:
+            type: string
+            format: date-time
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2000
+      responses:
+        "200":
+          description: GeoJSON FeatureCollection
+          content:
+            application/geo+json:
+              schema:
+                type: object
+        "304":
+          description: Unchanged since the supplied ETag
+        "402":
+          description: The layer requires a higher plan
+        "422":
+          description: Unknown layer or malformed query
+        "503":
+          description: Situation monitoring is not enabled
   /v1/analytics:
     get:
       operationId: getAnalytics
@@ -1322,8 +1501,14 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           description: Trip not found when trip_id is set
+        "502":
+          description: The assistant provider failed
         "503":
-          $ref: "#/components/responses/ServiceUnavailable"
+          description: Every configured AI provider is out of credit or rate limited (code assistant_exhausted), or no provider is configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 components:
   securitySchemes:
     oidcBearer:
@@ -1529,6 +1714,151 @@ components:
         generated_at:
           type: string
           format: date-time
+    SituationPointBlock:
+      type: object
+      properties:
+        values:
+          type: object
+          additionalProperties:
+            type: number
+        units:
+          type: object
+          additionalProperties:
+            type: string
+        attributes:
+          type: object
+          additionalProperties:
+            type: string
+          description: Non-numeric readings, such as a variable wind direction reported as VRB.
+        raw:
+          type: string
+          description: The original bulletin, for METAR and TAF. Pilots read these directly and the decoded fields lose detail.
+        observed_at:
+          type: string
+          format: date-time
+        valid_from:
+          type: string
+          format: date-time
+        valid_to:
+          type: string
+          format: date-time
+        freshness:
+          $ref: "#/components/schemas/DataFreshness"
+        attribution:
+          type: string
+    SituationPoint:
+      type: object
+      required: [latitude, longitude, generated_at]
+      properties:
+        latitude:
+          type: number
+        longitude:
+          type: number
+        icao:
+          type: string
+        station:
+          type: string
+        weather:
+          $ref: "#/components/schemas/SituationPointBlock"
+        marine:
+          $ref: "#/components/schemas/SituationPointBlock"
+        air_quality:
+          $ref: "#/components/schemas/SituationPointBlock"
+        metar:
+          $ref: "#/components/schemas/SituationPointBlock"
+        taf:
+          $ref: "#/components/schemas/SituationPointBlock"
+        generated_at:
+          type: string
+          format: date-time
+    SituationEvent:
+      type: object
+      required: [id, layer, category, severity, score, headline, observed_at]
+      properties:
+        id:
+          type: string
+        layer:
+          type: string
+          example: news.gdelt
+        category:
+          type: string
+        severity:
+          type: string
+        score:
+          type: integer
+        headline:
+          type: string
+        summary:
+          type: string
+        link:
+          type: string
+        language:
+          type: string
+          description: BCP-47. Empty when the upstream sent a name with no known mapping; the display name is kept in attributes.
+        country:
+          type: string
+          description: ISO 3166-1 alpha-2, on the same terms as language.
+        attributes:
+          type: object
+          additionalProperties:
+            type: string
+        observed_at:
+          type: string
+          format: date-time
+        attribution:
+          type: string
+          description: Required source credit, carried per item because a client may render one card alone.
+    SituationNewsPage:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/SituationEvent"
+        next_cursor:
+          type: string
+          description: Empty at the end of the feed.
+    SituationLayer:
+      type: object
+      required: [id, label, category, kind, geometry, provider, min_plan, entitled, available, attribution, licence]
+      properties:
+        id:
+          type: string
+          example: sigmet.intl
+        label:
+          type: string
+        category:
+          type: string
+          enum: [hazard, seismic, fire, conflict, news, market, air]
+        kind:
+          type: string
+          enum: [map, news, indicator]
+        geometry:
+          type: string
+          enum: [none, point, polygon]
+        provider:
+          type: string
+        min_plan:
+          $ref: "#/components/schemas/Plan"
+        entitled:
+          type: boolean
+          description: Whether the caller's plan unlocks this layer.
+        available:
+          type: boolean
+          description: Whether this deployment has a credential for the provider.
+        interval_seconds:
+          type: integer
+        attribution:
+          type: string
+          description: Required source credit. Several upstreams permit reuse only with credit.
+        licence:
+          type: string
+          example: public-domain
+        count:
+          type: integer
+        freshness:
+          $ref: "#/components/schemas/DataFreshness"
     AnalyticsReport:
       type: object
       required: [window_days, window_capped, plan, can_export, summary, routes, airports, sample_size, generated_at]
@@ -1923,6 +2253,16 @@ components:
           description: -1 unlimited; Free 0 (read-only MCP)
         assistant_daily_limit:
           type: integer
+        situation_layer_tier:
+          type: string
+          enum: [core, pro, business]
+          description: Which situation layers this plan unlocks. Sent so the client renders its rail from the server's mapping rather than reimplementing it.
+        situation_history_hours:
+          type: integer
+          description: How far back into the observation record this plan may read.
+        can_export_situation:
+          type: boolean
+          description: Gates downloading a layer as a file. Narrower than reading it, because several upstreams permit display but restrict redistribution.
           description: -1 unlimited; Free 10
     LogisticsOverview:
       type: object

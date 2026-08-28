@@ -25,6 +25,7 @@ import (
 	"github.com/SkyvisorInsights/skyvisor-api/internal/notify"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/operations"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/pats"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/services"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/shares"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/teams"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/trips"
@@ -54,6 +55,7 @@ type Dependencies struct {
 	PATs         pats.Store
 	Flights      aviation.Source
 	Assistant    assistant.Service
+	Situation    *services.Situation
 	Importer     assistant.Importer
 	Hub          *events.Hub
 	Billing      *billing.Service
@@ -74,6 +76,21 @@ func New(deps Dependencies) http.Handler {
 	}
 	r.Use(middleware.Recoverer)
 	r.Use(securityHeaders)
+
+	// Compression is opt-in by content type, which is what keeps it away from
+	// the event stream: text/event-stream is not listed, so SSE frames are
+	// passed through unbuffered. Compressing them would batch or stall
+	// delivery and make the connection look hung.
+	//
+	// application/geo+json has to be named explicitly — chi's default set does
+	// not include it, and the layer endpoint is the main reason for
+	// compressing at all: a busy hazard layer is a few hundred polygons of
+	// highly repetitive JSON, refetched every sixty seconds by every open tab.
+	r.Use(middleware.Compress(5,
+		"application/json",
+		"application/geo+json",
+		"text/csv",
+	))
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
@@ -129,6 +146,10 @@ func New(deps Dependencies) http.Handler {
 		api.Get("/airports/{iata}/board", airportBoardHandler(deps.Flights))
 		api.Get("/analytics", analyticsHandler(deps.Flights))
 		api.Get("/analytics/export.csv", analyticsExportHandler(deps.Flights))
+		api.Get("/situation/layers", situationLayersHandler(deps.Situation))
+		api.Get("/situation/layers/{layer}", situationLayerGeoJSONHandler(deps.Situation))
+		api.Get("/situation/news", situationNewsHandler(deps.Situation))
+		api.Get("/situation/point", situationPointHandler(deps.Situation))
 		api.Get("/trips", listTrips(deps.Trips, deps.Flights))
 		api.Get("/trips/{id}", getTrip(deps.Trips, deps.Flights))
 		api.Post("/trips/{id}/what-if", whatIfHandler(deps.Trips, deps.Flights, deps.Assistant, deps.Usage))
@@ -404,14 +425,14 @@ func importTripPDF(importer assistant.Importer, store trips.Store, watchStore wa
 // importFromText runs the shared extract → validate → persist → auto-watch
 // pipeline used by both the paste-text and PDF import paths.
 func importFromText(ctx context.Context, w http.ResponseWriter, r *http.Request, importer assistant.Importer, text string, account accounts.Account, store trips.Store, watchStore watches.Store, flights aviation.Source, accountsStore accounts.Store) {
-	itinerary, err := importer.ExtractItinerary(ctx, text)
+	itinerary, err := importer.ExtractItinerary(assistant.WithPlan(ctx, account.Plan), text)
 	if errors.Is(err, assistant.ErrNoItinerary) {
 		writeError(w, http.StatusUnprocessableEntity, "no_itinerary", "No flights were found in the provided text")
 		return
 	}
 	if err != nil {
 		slog.ErrorContext(r.Context(), "extract itinerary", "error", err)
-		writeError(w, http.StatusBadGateway, "import_error", "Itinerary import is temporarily unavailable")
+		writeAssistantError(w, err, "import_error", "Itinerary import is temporarily unavailable")
 		return
 	}
 
@@ -490,8 +511,12 @@ func assistantHandler(service assistant.Service, tripStore trips.Store, flights 
 		ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
 		defer cancel()
 
+		// Tag the context with the plan so the chain can keep free accounts on
+		// free models instead of spending paid credit.
+		ctx = assistant.WithPlan(ctx, account.Plan)
+
 		grounded := false
-		var answer string
+		var answer assistant.Answer
 		var err error
 		if input.TripID != "" {
 			if _, parseErr := uuid.Parse(input.TripID); parseErr != nil {
@@ -518,12 +543,12 @@ func assistantHandler(service assistant.Service, tripStore trips.Store, flights 
 		}
 		if err != nil {
 			slog.ErrorContext(r.Context(), "assistant request", "error", err)
-			writeError(w, 502, "assistant_error", "Assistant is temporarily unavailable")
+			writeAssistantError(w, err, "assistant_error", "Assistant is temporarily unavailable")
 			return
 		}
 		writeJSON(w, 200, domain.AssistantResponse{
-			Answer:   answer,
-			Model:    service.Model(),
+			Answer:   answer.Text,
+			Model:    answer.Model,
 			TripID:   input.TripID,
 			Grounded: grounded,
 		})
@@ -730,4 +755,17 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 
 func writeError(w http.ResponseWriter, status int, code, message string) {
 	writeJSON(w, status, map[string]any{"error": map[string]string{"code": code, "message": message}})
+}
+
+// writeAssistantError separates "every provider is out of credit or rate
+// limited" from a one-off failure. The first is worth retrying shortly; the
+// second is not. 402 is already the quota gate's code, so exhaustion uses 503.
+func writeAssistantError(w http.ResponseWriter, err error, code, generic string) {
+	var exhausted *assistant.Exhausted
+	if errors.As(err, &exhausted) && exhausted.NoCredit {
+		writeError(w, http.StatusServiceUnavailable, "assistant_exhausted",
+			"All AI providers are busy or out of credit. Please try again shortly.")
+		return
+	}
+	writeError(w, http.StatusBadGateway, code, generic)
 }

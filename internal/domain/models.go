@@ -102,6 +102,26 @@ const (
 	TrustShareDefaultTTLHours   = shared.TrustShareDefaultTTLHours
 	TrustShareMaxTTLHours       = shared.TrustShareMaxTTLHours
 	TrustLowSampleThreshold     = shared.TrustLowSampleThreshold
+
+	FreeSituationHistoryHours     = shared.FreeSituationHistoryHours
+	ProSituationHistoryHours      = shared.ProSituationHistoryHours
+	BusinessSituationHistoryHours = shared.BusinessSituationHistoryHours
+
+	SituationTierCore     = shared.SituationTierCore
+	SituationTierPro      = shared.SituationTierPro
+	SituationTierBusiness = shared.SituationTierBusiness
 )
 
 var IsPaidPlan = shared.IsPaidPlan
+
+type SituationLayer = shared.SituationLayer
+
+type SituationEvent = shared.SituationEvent
+
+type SituationNewsPage = shared.SituationNewsPage
+
+type SituationDelta = shared.SituationDelta
+
+type SituationPoint = shared.SituationPoint
+
+type SituationPointBlock = shared.SituationPointBlock

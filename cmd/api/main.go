@@ -27,7 +27,10 @@ import (
 	"github.com/SkyvisorInsights/skyvisor-api/internal/operations"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/pats"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/push"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/services"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/shares"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/situation"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/situation/feeds"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/teams"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/telemetry"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/trips"
@@ -98,24 +101,74 @@ func run(ctx context.Context) error {
 
 	var ai assistant.Service
 	var importer assistant.Importer
-	switch cfg.AssistantProvider {
-	case "gemini":
-		gemini, err := assistant.NewGemini(startupCtx, cfg.GoogleAPIKey, cfg.AssistantModel)
+	for _, skipped := range cfg.AssistantSkipped {
+		slog.Info("assistant provider skipped; no credential configured", "entry", skipped)
+	}
+	entries := make([]assistant.ChainEntry, 0, len(cfg.AssistantChain))
+	for _, entry := range cfg.AssistantChain {
+		built, err := buildAssistant(startupCtx, entry)
 		if err != nil {
-			return fmt.Errorf("initialize assistant: %w", err)
+			return fmt.Errorf("initialize assistant %s/%s: %w", entry.Provider, entry.Model, err)
 		}
-		ai, importer = gemini, gemini
-	case "openrouter":
-		openRouter, err := assistant.NewOpenAICompatible(cfg.OpenRouterBaseURL, cfg.OpenRouterAPIKey, cfg.AssistantModel)
-		if err != nil {
-			return fmt.Errorf("initialize assistant: %w", err)
-		}
-		ai, importer = openRouter, openRouter
-	default:
+		entries = append(entries, built)
+		slog.Info("assistant provider ready", "provider", entry.Provider, "model", entry.Model, "free", entry.Free)
+	}
+	if len(entries) == 0 {
 		slog.Warn("no assistant provider configured; assistant and itinerary import are disabled")
+	} else {
+		chain := assistant.NewChain(entries, cfg.AssistantCooldown, cfg.AssistantFreePlanUsesFree)
+		ai, importer = chain, chain
+	}
+
+	// Situation monitoring is opt-in: the scheduler is an always-on workload
+	// against a dozen third parties, several of which rate-limit by source IP.
+	var situationService *services.Situation
+	var situationScheduler *situation.Scheduler
+	if cfg.SituationEnabled {
+		registry := situation.NewRegistry(feeds.All(feeds.Options{
+			UserAgent:         cfg.SituationUserAgent,
+			FIRMSMapKey:       cfg.NASAFirmsMapKey,
+			NOTAMClientID:     cfg.NOTAMClientID,
+			NOTAMClientSecret: cfg.NOTAMClientSecret,
+			ReliefWebAppName:  cfg.ReliefWebAppName,
+			ACLEDKey:          cfg.ACLEDKey,
+			ACLEDEmail:        cfg.ACLEDEmail,
+		})...)
+		situationStore := situation.NewPostgresStore(pool)
+		situationService = services.NewSituation(registry, situationStore)
+		// Point lookups are request-scoped rather than polled: these upstreams
+		// answer about a location, and there is no "everywhere" to poll.
+		situationService.Sampler = feeds.NewPoint(feeds.PointOptions{}, cfg.SituationUserAgent)
+		situationScheduler = situation.NewScheduler(registry, situationStore)
+		situationScheduler.Tick = cfg.SituationPollTick
+		situationScheduler.MaxConcurrent = cfg.SituationMaxConcurrent
+		situationScheduler.Disabled = cfg.SituationDisabledLayers
+		situationScheduler.Retention = cfg.SituationRetention
+		situationScheduler.Places = feeds.NewOurAirports("", cfg.SituationUserAgent)
+		// Every replica runs this loop. Without single-writer election, N
+		// replicas make N times the requests against one cluster egress IP,
+		// and several of these providers ban by IP.
+		situationLease := situation.NewPostgresLease(pool)
+		situationScheduler.Lease = situationLease
+
+		// Registered after the pool's own Close, so it runs before it: defers
+		// unwind last-in-first-out. A held lease keeps a connection checked out
+		// and pgxpool.Close waits for every connection to return, so shutting
+		// down without releasing hangs the process with nothing logged to say
+		// why. The scheduler also releases on its own context, but that races
+		// this path and cannot be relied on to win.
+		defer situationLease.Release(context.Background())
+	} else {
+		slog.Warn("situation monitoring disabled", "reason", "SITUATION_ENABLED is not set")
 	}
 
 	hub := events.NewHub()
+	if situationScheduler != nil {
+		// Set after the hub exists rather than at construction: situation
+		// events describe the world, so they go out over Broadcast rather than
+		// Publish, and the scheduler is built before the hub is.
+		situationScheduler.Broadcaster = hub
+	}
 	flightSource := aviation.NewCachedSource(aviation.New(cfg.AviationstackKey), 45*time.Second, 200*time.Millisecond)
 	accountStore := accounts.NewPostgresStore(pool)
 	watchStore := watches.NewPostgresStore(pool)
@@ -179,6 +232,7 @@ func run(ctx context.Context) error {
 		PATs:         pats.NewPostgresStore(pool),
 		Flights:      flightSource,
 		Assistant:    ai,
+		Situation:    situationService,
 		Importer:     importer,
 		Hub:          hub,
 		Billing:      billingService,
@@ -209,6 +263,10 @@ func run(ctx context.Context) error {
 		Interval: cfg.WatchPollInterval,
 	}
 	go worker.Run(ctx)
+
+	if situationScheduler != nil {
+		go situationScheduler.Run(ctx)
+	}
 
 	serverErrors := make(chan error, 1)
 	go func() {
@@ -244,4 +302,26 @@ func main() {
 		slog.Error("API stopped", "error", err)
 		os.Exit(1)
 	}
+}
+
+// buildAssistant turns one resolved config entry into a chain entry. Both
+// concrete clients satisfy Service and Importer, so each entry can serve
+// questions and itinerary extraction alike.
+func buildAssistant(ctx context.Context, entry config.AssistantEntry) (assistant.ChainEntry, error) {
+	built := assistant.ChainEntry{Provider: entry.Provider, Model: entry.Model, Free: entry.Free}
+	switch entry.Provider {
+	case config.ProviderGemini:
+		client, err := assistant.NewGemini(ctx, entry.APIKey, entry.Model)
+		if err != nil {
+			return assistant.ChainEntry{}, err
+		}
+		built.Service, built.Importer = client, client
+	default:
+		client, err := assistant.NewOpenAICompatibleAs(entry.Provider, entry.BaseURL, entry.APIKey, entry.Model)
+		if err != nil {
+			return assistant.ChainEntry{}, err
+		}
+		built.Service, built.Importer = client, client
+	}
+	return built, nil
 }
