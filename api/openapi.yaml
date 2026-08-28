@@ -1840,7 +1840,8 @@ components:
         provider:
           type: string
         min_plan:
-          $ref: "#/components/schemas/Plan"
+          type: string
+          enum: [free, pro, business]
         entitled:
           type: boolean
           description: Whether the caller's plan unlocks this layer.
@@ -2253,6 +2254,7 @@ components:
           description: -1 unlimited; Free 0 (read-only MCP)
         assistant_daily_limit:
           type: integer
+          description: -1 unlimited; Free 10
         situation_layer_tier:
           type: string
           enum: [core, pro, business]
@@ -2263,7 +2265,6 @@ components:
         can_export_situation:
           type: boolean
           description: Gates downloading a layer as a file. Narrower than reading it, because several upstreams permit display but restrict redistribution.
-          description: -1 unlimited; Free 10
     LogisticsOverview:
       type: object
       required: [cargo_flights, disruptions, sample_size, generated_at]
