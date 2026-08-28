@@ -35,10 +35,6 @@ type Options struct {
 
 	ReliefWebBaseURL string
 	ReliefWebAppName string
-
-	ACLEDBaseURL string
-	ACLEDKey     string
-	ACLEDEmail   string
 }
 
 // All builds every collector this deployment can run.
@@ -62,6 +58,5 @@ func All(options Options) []situation.Collector {
 		NewFIRMS(options.FIRMSBaseURL, options.FIRMSMapKey, userAgent),
 		NewNOTAM(options.NOTAMBaseURL, options.NOTAMClientID, options.NOTAMClientSecret, userAgent),
 		NewReliefWeb(options.ReliefWebBaseURL, options.ReliefWebAppName, userAgent),
-		NewACLED(options.ACLEDBaseURL, options.ACLEDKey, options.ACLEDEmail, userAgent),
 	}
 }

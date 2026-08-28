@@ -131,8 +131,6 @@ func run(ctx context.Context) error {
 			NOTAMClientID:     cfg.NOTAMClientID,
 			NOTAMClientSecret: cfg.NOTAMClientSecret,
 			ReliefWebAppName:  cfg.ReliefWebAppName,
-			ACLEDKey:          cfg.ACLEDKey,
-			ACLEDEmail:        cfg.ACLEDEmail,
 		})...)
 		situationStore := situation.NewPostgresStore(pool)
 		situationService = services.NewSituation(registry, situationStore)

@@ -318,10 +318,10 @@ func TestSchedulerStopsPollingALayerThatReportsItselfUnavailable(t *testing.T) {
 	// Available true but Collect refuses: a credential that was configured
 	// wrongly, or revoked after boot.
 	latching := &unconfiguredCollector{descriptor: Descriptor{
-		LayerID: "conflict.acled", Label: "ACLED",
+		LayerID: "test.latching", Label: "Latching",
 		Category: CategoryConflict, Kind: KindMap, Geometry: GeometryPoint,
 		Provider: "test", Interval: time.Minute, TTL: time.Hour,
-		Available: true, Attribution: "ACLED", Licence: "acled-terms",
+		Available: true, Attribution: "Test", Licence: "test-terms",
 	}}
 
 	store := NewMemoryStore()
@@ -340,7 +340,7 @@ func TestSchedulerStopsPollingALayerThatReportsItselfUnavailable(t *testing.T) {
 		t.Errorf("polled %d times, want 1 before latching off", latching.calls)
 	}
 
-	health, err := store.LoadHealth(context.Background(), "conflict.acled")
+	health, err := store.LoadHealth(context.Background(), "test.latching")
 	if err != nil {
 		t.Fatalf("LoadHealth: %v", err)
 	}

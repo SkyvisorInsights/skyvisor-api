@@ -1,6 +1,7 @@
 package feeds
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
@@ -27,7 +28,7 @@ func TestAllRegistersEveryCollectorExactlyOnce(t *testing.T) {
 	for _, want := range []string{
 		"sigmet.intl", "quake.usgs.m45", "quake.usgs.m25", "eonet",
 		"news.gdelt", "gdacs", "fire.firms",
-		"notam.faa", "news.reliefweb", "conflict.acled",
+		"notam.faa", "news.reliefweb",
 	} {
 		if _, ok := seen[want]; !ok {
 			t.Errorf("layer %q is not registered", want)
@@ -114,7 +115,7 @@ func TestCredentialedLayersReportThemselvesUnconfigured(t *testing.T) {
 		return out
 	}
 
-	for _, layer := range []string{"fire.firms", "notam.faa", "news.reliefweb", "conflict.acled"} {
+	for _, layer := range []string{"fire.firms", "notam.faa", "news.reliefweb"} {
 		if !unavailable(withoutKey)[layer] {
 			t.Errorf("%s claims to be available with no credential", layer)
 		}
@@ -133,17 +134,28 @@ func TestAllCollectorsAreRegistrable(t *testing.T) {
 	}
 }
 
-func TestNewsIsFreeOnEveryPlan(t *testing.T) {
-	// GDELT is CC-BY-NC-SA 4.0, which forbids commercial use. A MinPlan above
-	// Free would mean selling it, so this is a licence check rather than a
-	// product one and belongs next to the wiring it guards.
+func TestNonCommercialLayersAreNeverSold(t *testing.T) {
+	// Some upstreams forbid commercial use outright. Putting one behind a paid
+	// plan is selling it, which is a licence breach rather than a pricing
+	// mistake -- so it is checked against the shipped catalogue, next to the
+	// wiring it guards.
+	//
+	// Matching the licence string loosely is deliberate. An earlier version
+	// compared against the exact "CC-BY-NC-SA-4.0" GDELT carries, which meant a
+	// feed whose terms said "non-commercial" in any other words was gated at a
+	// paid tier for months without failing a test.
 	for _, collector := range All(Options{UserAgent: "skyvisor-test/1.0"}) {
 		descriptor := collector.Descriptor()
-		if descriptor.Licence != "CC-BY-NC-SA-4.0" {
+		licence := strings.ToLower(descriptor.Licence)
+		nonCommercial := strings.Contains(licence, "non-commercial") ||
+			strings.Contains(licence, "noncommercial") ||
+			strings.Contains(licence, "-nc-") ||
+			strings.HasSuffix(licence, "-nc")
+		if !nonCommercial {
 			continue
 		}
 		if descriptor.MinPlan != domain.PlanFree {
-			t.Errorf("layer %q is licenced %s but gated at %s",
+			t.Errorf("layer %q is licenced %q, which forbids commercial use, but is gated at %s",
 				descriptor.LayerID, descriptor.Licence, descriptor.MinPlan)
 		}
 	}

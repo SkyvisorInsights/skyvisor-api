@@ -57,8 +57,6 @@ type Config struct {
 	NOTAMClientID     string
 	NOTAMClientSecret string
 	ReliefWebAppName  string
-	ACLEDKey          string
-	ACLEDEmail        string
 
 	StripeSecretKey       string
 	StripeWebhookSecret   string
@@ -68,24 +66,25 @@ type Config struct {
 	StripePortalReturnURL string
 	StripeAllowPromoCodes bool
 	BillingDevMode        bool
-	WatchPollInterval     time.Duration
-	SMTPHost              string
-	SMTPPort              string
-	SMTPUsername          string
-	SMTPPassword          string
-	SMTPFrom              string
-	ResendAPIKey          string
-	APNSKeyPath           string
-	APNSKeyPEM            string
-	APNSKeyID             string
-	APNSTeamID            string
-	APNSTopic             string
-	APNSProduction        bool
-	WebhookSigningKey     string
-	ReadHeaderTimeout     time.Duration
-	ReadTimeout           time.Duration
-	WriteTimeout          time.Duration
-	IdleTimeout           time.Duration
+
+	WatchPollInterval time.Duration
+	SMTPHost          string
+	SMTPPort          string
+	SMTPUsername      string
+	SMTPPassword      string
+	SMTPFrom          string
+	ResendAPIKey      string
+	APNSKeyPath       string
+	APNSKeyPEM        string
+	APNSKeyID         string
+	APNSTeamID        string
+	APNSTopic         string
+	APNSProduction    bool
+	WebhookSigningKey string
+	ReadHeaderTimeout time.Duration
+	ReadTimeout       time.Duration
+	WriteTimeout      time.Duration
+	IdleTimeout       time.Duration
 }
 
 func Load() (Config, error) {
@@ -106,8 +105,6 @@ func Load() (Config, error) {
 		NOTAMClientID:           os.Getenv("FAA_NOTAM_CLIENT_ID"),
 		NOTAMClientSecret:       os.Getenv("FAA_NOTAM_CLIENT_SECRET"),
 		ReliefWebAppName:        os.Getenv("RELIEFWEB_APPNAME"),
-		ACLEDKey:                os.Getenv("ACLED_API_KEY"),
-		ACLEDEmail:              os.Getenv("ACLED_EMAIL"),
 		StripeSecretKey:         os.Getenv("STRIPE_SECRET_KEY"),
 		StripeWebhookSecret:     os.Getenv("STRIPE_WEBHOOK_SECRET"),
 		StripePriceID:           os.Getenv("STRIPE_PRICE_ID"),

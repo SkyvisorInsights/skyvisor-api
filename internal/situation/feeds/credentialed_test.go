@@ -41,13 +41,6 @@ func credentialedFeeds() []credentialedCase {
 			layerID:     "news.reliefweb",
 			attribution: "ReliefWeb",
 		},
-		{
-			name:        "ACLED",
-			without:     NewACLED("", "", "", "test"),
-			with:        NewACLED("", "a-key", "someone@example.com", "test"),
-			layerID:     "conflict.acled",
-			attribution: "ACLED",
-		},
 	}
 }
 

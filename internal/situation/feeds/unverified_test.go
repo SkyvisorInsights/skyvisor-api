@@ -1,13 +1,12 @@
 package feeds
 
 import (
-	"errors"
 	"strings"
 	"testing"
 	"time"
 )
 
-// The NOTAM, ReliefWeb and ACLED wire shapes could not be verified: each needs
+// The NOTAM and ReliefWeb wire shapes could not be verified: each needs
 // a credential this deployment does not have, and none publishes a reachable
 // schema. Their parsers are therefore written to refuse anything unexpected
 // rather than to cope.
@@ -26,10 +25,6 @@ func unverifiedParsers() map[string]func([]byte) error {
 		},
 		"reliefweb": func(body []byte) error {
 			_, err := parseReliefWeb(body, now)
-			return err
-		},
-		"acled": func(body []byte) error {
-			_, err := parseACLED(body, now)
 			return err
 		},
 	}
@@ -130,29 +125,6 @@ func TestUnverifiedParsersAcceptTheirDocumentedShape(t *testing.T) {
 			t.Errorf("position = %+v", observations[0].BBox)
 		}
 	})
-
-	t.Run("acled", func(t *testing.T) {
-		// Numeric fields arrive as strings in this API, which is the detail a
-		// naively-typed struct would fail on.
-		body := []byte(`{"data":[{"event_id_cnty":"UKR12345","event_date":"2026-08-27",
-            "event_type":"Battles","sub_event_type":"Armed clash","country":"Ukraine",
-            "location":"Kherson","latitude":"46.6354","longitude":"32.6169",
-            "fatalities":"3","notes":"Reported shelling.","source":"Local media"}]}`)
-
-		observations, err := parseACLED(body, now)
-		if err != nil {
-			t.Fatalf("parseACLED: %v", err)
-		}
-		if len(observations) != 1 {
-			t.Fatalf("got %d observations, want 1", len(observations))
-		}
-		if got := observations[0].Metrics["fatalities"]; got != 3 {
-			t.Errorf("fatalities = %v, want 3", got)
-		}
-		if observations[0].SeverityScore < 70 {
-			t.Errorf("a battle scored %d, want it ranked high", observations[0].SeverityScore)
-		}
-	})
 }
 
 func TestUnverifiedParsersSkipUnusableRecordsWithinAGoodEnvelope(t *testing.T) {
@@ -160,48 +132,20 @@ func TestUnverifiedParsersSkipUnusableRecordsWithinAGoodEnvelope(t *testing.T) {
 	// unrecognised envelope: the shape is right, so one bad row costs one row.
 	now := time.Date(2026, 8, 28, 12, 0, 0, 0, time.UTC)
 
-	observations, err := parseACLED([]byte(`{"data":[
-        {"event_id_cnty":"BAD1","event_date":"2026-08-27","latitude":"notanumber","longitude":"1"},
-        {"event_id_cnty":"BAD2","event_date":"nonsense","latitude":"1","longitude":"2"},
-        {"event_id_cnty":"GOOD","event_date":"2026-08-27","event_type":"Protests","latitude":"1","longitude":"2"}
+	observations, err := parseReliefWeb([]byte(`{"data":[
+        {"id":1,"fields":{"name":"","date":{"created":"2026-08-20T10:00:00+00:00"},
+            "primary_country":{"location":{"lat":1,"lon":2}}}},
+        {"id":2,"fields":{"name":"Unparseable date","date":{"created":"nonsense"},
+            "primary_country":{"location":{"lat":1,"lon":2}}}},
+        {"id":3,"fields":{"name":"No location","date":{"created":"2026-08-20T10:00:00+00:00"},
+            "primary_country":{"location":{"lat":0,"lon":0}}}},
+        {"id":4,"fields":{"name":"Usable","date":{"created":"2026-08-20T10:00:00+00:00"},
+            "primary_country":{"location":{"lat":12.75,"lon":122.73}}}}
     ]}`), now)
 	if err != nil {
-		t.Fatalf("parseACLED: %v", err)
+		t.Fatalf("parseReliefWeb: %v", err)
 	}
-	if len(observations) != 1 || observations[0].SourceID != "GOOD" {
+	if len(observations) != 1 || observations[0].SourceID != "4" {
 		t.Errorf("got %+v, want only the usable record", observations)
-	}
-}
-
-func TestACLEDRedactsItsKeyFromErrors(t *testing.T) {
-	// ACLED takes its credential as a query parameter and offers no header
-	// alternative, so fetch errors carry it in the URL. Without redaction the
-	// key lands in the scheduler's warning log and then in whatever aggregates
-	// that.
-	key := "super-secret-key"
-	err := redactACLED(errors.New(
-		"get https://api.acleddata.com/acled/read?key="+key+"&email=x: unexpected status 403"), key)
-
-	if strings.Contains(err.Error(), key) {
-		t.Fatalf("the key survived redaction: %v", err)
-	}
-	if !strings.Contains(err.Error(), "REDACTED") {
-		t.Errorf("err = %v, want the redaction to be visible", err)
-	}
-	// The rest of the message has to survive, or the operator loses the status
-	// code that explains the failure.
-	if !strings.Contains(err.Error(), "403") {
-		t.Errorf("err = %v, want the status preserved", err)
-	}
-}
-
-func TestACLEDRedactsAURLEncodedKey(t *testing.T) {
-	// A key containing characters the query encoder escapes would otherwise
-	// slip through a plain string replace.
-	key := "abc+def/ghi"
-	err := redactACLED(errors.New("get https://api.acleddata.com/acled/read?key=abc%2Bdef%2Fghi: boom"), key)
-
-	if strings.Contains(err.Error(), "abc%2Bdef%2Fghi") {
-		t.Errorf("the encoded key survived redaction: %v", err)
 	}
 }
