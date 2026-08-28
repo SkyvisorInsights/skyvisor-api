@@ -40,8 +40,11 @@ func TestOpenAICompatible(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Ask() error = %v", err)
 	}
-	if answer != "General guidance only." {
-		t.Fatalf("Ask() = %q", answer)
+	if answer.Text != "General guidance only." {
+		t.Fatalf("Ask() = %q", answer.Text)
+	}
+	if answer.Model != "google/gemini-2.5-flash" {
+		t.Fatalf("Ask() model = %q", answer.Model)
 	}
 
 	itinerary, err := client.ExtractItinerary(ctx, "Booking ABC123 flight TP1363 LIS-LHR")

@@ -36,7 +36,8 @@ func whatIfHandler(tripStore trips.Store, flights aviation.Source, ai assistant.
 		if err := decodeJSON(w, r, &req); err != nil {
 			return
 		}
-		result, err := engine.Evaluate(r.Context(), account.ID, tripID, req)
+		ctx := assistant.WithPlan(r.Context(), account.Plan)
+		result, err := engine.Evaluate(ctx, account.ID, tripID, req)
 		switch {
 		case errors.Is(err, trips.ErrNotFound):
 			writeError(w, http.StatusNotFound, "trip_not_found", "Trip not found")

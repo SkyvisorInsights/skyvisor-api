@@ -16,31 +16,50 @@ import (
 // OpenAI, Groq, or a local server. OpenRouter is the intended default; its
 // model names look like "google/gemini-2.5-flash".
 type OpenAICompatible struct {
-	baseURL string
-	apiKey  string
-	model   string
-	http    *http.Client
+	baseURL  string
+	apiKey   string
+	model    string
+	provider string
+	http     *http.Client
 }
 
 func NewOpenAICompatible(baseURL, apiKey, model string) (*OpenAICompatible, error) {
+	return NewOpenAICompatibleAs("openrouter", baseURL, apiKey, model)
+}
+
+// NewOpenAICompatibleAs names the provider for error reporting, so a chain
+// with two OpenRouter entries on different keys stays legible in the logs.
+func NewOpenAICompatibleAs(provider, baseURL, apiKey, model string) (*OpenAICompatible, error) {
 	if apiKey == "" {
 		return nil, ErrUnavailable
 	}
 	if baseURL == "" || model == "" {
 		return nil, errors.New("assistant base URL and model are required")
 	}
+	if provider == "" {
+		provider = "openrouter"
+	}
 	return &OpenAICompatible{
-		baseURL: strings.TrimRight(baseURL, "/"),
-		apiKey:  apiKey,
-		model:   model,
-		http:    &http.Client{Timeout: 60 * time.Second},
+		baseURL:  strings.TrimRight(baseURL, "/"),
+		apiKey:   apiKey,
+		model:    model,
+		provider: provider,
+		http:     &http.Client{Timeout: 60 * time.Second},
 	}, nil
 }
 
 func (c *OpenAICompatible) Model() string { return c.model }
 
-func (c *OpenAICompatible) Ask(ctx context.Context, question string) (string, error) {
-	return c.complete(ctx, chatRequest{
+func (c *OpenAICompatible) answer(ctx context.Context, input chatRequest) (Answer, error) {
+	text, err := c.complete(ctx, input)
+	if err != nil {
+		return Answer{}, err
+	}
+	return Answer{Text: text, Model: c.model}, nil
+}
+
+func (c *OpenAICompatible) Ask(ctx context.Context, question string) (Answer, error) {
+	return c.answer(ctx, chatRequest{
 		Model: c.model,
 		Messages: []chatMessage{
 			{Role: "system", Content: "You are SkyVisor, a concise travel assistant. Never invent live flight status. Clearly distinguish general guidance from provider data."},
@@ -50,8 +69,8 @@ func (c *OpenAICompatible) Ask(ctx context.Context, question string) (string, er
 	})
 }
 
-func (c *OpenAICompatible) AskGrounded(ctx context.Context, question, tripContext string) (string, error) {
-	return c.complete(ctx, chatRequest{
+func (c *OpenAICompatible) AskGrounded(ctx context.Context, question, tripContext string) (Answer, error) {
+	return c.answer(ctx, chatRequest{
 		Model: c.model,
 		Messages: []chatMessage{
 			{Role: "system", Content: groundedSystemPrompt},
@@ -115,7 +134,12 @@ func (c *OpenAICompatible) complete(ctx context.Context, input chatRequest) (str
 	}()
 	if response.StatusCode >= 400 {
 		body, _ := io.ReadAll(io.LimitReader(response.Body, 2048))
-		return "", fmt.Errorf("assistant provider returned status %d: %s", response.StatusCode, strings.TrimSpace(string(body)))
+		return "", &ProviderError{
+			Provider: c.provider,
+			Model:    c.model,
+			Status:   response.StatusCode,
+			Body:     strings.TrimSpace(string(body)),
+		}
 	}
 
 	var completion struct {

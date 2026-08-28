@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -67,9 +68,14 @@ func (w *WhatIf) Evaluate(ctx context.Context, accountID, tripID string, req dom
 	}
 	if w.assistant != nil {
 		answer, askErr := w.assistant.AskGrounded(ctx, question, assistant.BuildTripContext(trip)+"\n\nScenario: "+result.Summary)
-		if askErr == nil {
-			result.Assistant = answer
-			result.Model = w.assistant.Model()
+		switch {
+		case askErr == nil:
+			result.Assistant = answer.Text
+			result.Model = answer.Model
+		default:
+			// The scenario itself is still valid without commentary, so this
+			// degrades rather than fails - but it must not do so silently.
+			slog.WarnContext(ctx, "what-if assistant unavailable", "trip_id", tripID, "error", askErr)
 		}
 	}
 	return result, nil
