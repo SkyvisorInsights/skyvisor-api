@@ -1430,6 +1430,56 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           description: Dev mode is not enabled
+  /v1/admin/accounts/{id}/plan:
+    post:
+      operationId: adminSetAccountPlan
+      security:
+        - adminToken: []
+      description: >-
+        Operator only. Grants or revokes a plan out of band. Checkout carries a
+        single Stripe price and it is Pro's, so Business is sales-led and a
+        closed deal is applied here. Free and Pro are accepted so a mistaken
+        grant can be undone. Absent entirely when ADMIN_API_TOKEN is unset.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan]
+              properties:
+                plan:
+                  type: string
+                  enum: [free, pro, business]
+      responses:
+        "200":
+          description: Plan updated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [account, entitlements]
+                properties:
+                  account:
+                    $ref: "#/components/schemas/Account"
+                  entitlements:
+                    $ref: "#/components/schemas/Entitlements"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: No such account
+        "422":
+          description: Plan is not one of free, pro, business
   /v1/devices:
 
     post:
@@ -1516,6 +1566,14 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: JWT access token issued by OIDC_ISSUER_URL for OIDC_AUDIENCE.
+    adminToken:
+      type: http
+      scheme: bearer
+      description: >-
+        Shared operator secret from ADMIN_API_TOKEN. Deliberately not an OIDC
+        token: this endpoint sits outside the authenticated group so that a user
+        identity token cannot reach it. Routes using it are not mounted at all
+        unless the secret is set and at least 32 characters long.
   responses:
     Unauthorized:
       description: Missing or invalid OIDC identity token

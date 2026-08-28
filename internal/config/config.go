@@ -67,6 +67,9 @@ type Config struct {
 	StripeAllowPromoCodes bool
 	BillingDevMode        bool
 
+	// AdminAPIToken guards the operator-only plan endpoint. Empty disables the
+	// route entirely; see internal/httpapi/admin.go for the length interlock.
+	AdminAPIToken     string
 	WatchPollInterval time.Duration
 	SMTPHost          string
 	SMTPPort          string
@@ -113,6 +116,7 @@ func Load() (Config, error) {
 		StripePortalReturnURL:   value("STRIPE_PORTAL_RETURN_URL", "http://127.0.0.1:6969/settings"),
 		StripeAllowPromoCodes:   os.Getenv("STRIPE_ALLOW_PROMO_CODES") == "true" || os.Getenv("STRIPE_ALLOW_PROMO_CODES") == "1",
 		BillingDevMode:          os.Getenv("BILLING_DEV_MODE") == "true" || os.Getenv("BILLING_DEV_MODE") == "1",
+		AdminAPIToken:           os.Getenv("ADMIN_API_TOKEN"),
 		WatchPollInterval:       45 * time.Second,
 		SMTPHost:                os.Getenv("SMTP_HOST"),
 		ResendAPIKey:            os.Getenv("RESEND_API_KEY"),

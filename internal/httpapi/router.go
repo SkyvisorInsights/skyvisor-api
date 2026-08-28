@@ -61,6 +61,10 @@ type Dependencies struct {
 	Billing      *billing.Service
 	Mailer       notify.Mailer
 	Ready        func(context.Context) error
+
+	// AdminToken guards the operator-only plan endpoint. Empty, or shorter than
+	// minAdminTokenLength, and the route is never mounted.
+	AdminToken string
 }
 
 func New(deps Dependencies) http.Handler {
@@ -108,6 +112,15 @@ func New(deps Dependencies) http.Handler {
 	})
 	// Stripe webhooks are unauthenticated; signature verification is the gate.
 	r.Post("/v1/billing/webhook", stripeWebhook(deps.Billing, deps.Accounts))
+	// Operator-only, and deliberately outside the OIDC group: it is guarded by
+	// its own shared secret, so a user identity token cannot reach it. Mounted
+	// only when that secret is configured and long enough to be worth having.
+	if adminTokenUsable(deps.AdminToken) {
+		r.Post("/v1/admin/accounts/{id}/plan", setAccountPlan(deps.Accounts, strings.TrimSpace(deps.AdminToken)))
+	} else if strings.TrimSpace(deps.AdminToken) != "" {
+		slog.Warn("admin plan endpoint not mounted: ADMIN_API_TOKEN is shorter than the minimum",
+			"minimum_length", minAdminTokenLength)
+	}
 	// Public pickup page for shared watches (no auth).
 	r.Get("/public/shares/{token}", publicShare(deps.Shares, deps.Flights))
 	// Public, revocable trust report snapshot (no auth).

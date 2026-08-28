@@ -234,6 +234,7 @@ func run(ctx context.Context) error {
 		Importer:     importer,
 		Hub:          hub,
 		Billing:      billingService,
+		AdminToken:   cfg.AdminAPIToken,
 		Mailer:       mailer,
 		Ready:        pool.Ping,
 	})
