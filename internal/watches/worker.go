@@ -3,6 +3,7 @@ package watches
 import (
 	"context"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/SkyvisorInsights/skyvisor-api/internal/accounts"
@@ -13,6 +14,11 @@ import (
 	"github.com/SkyvisorInsights/skyvisor-api/internal/notify"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/push"
 )
+
+// defaultMaxConcurrent bounds simultaneous watch refreshes. Each refresh makes
+// an upstream lookup with a 12s timeout, so a serial loop over enough watches
+// overruns the tick and delays every alert queued behind it.
+const defaultMaxConcurrent = 8
 
 // Worker polls active watches and publishes change events to the SSE hub,
 // email mailer, and mobile push channels.
@@ -25,6 +31,11 @@ type Worker struct {
 	Mailer   notify.Mailer
 	Push     push.Pusher
 	Interval time.Duration
+
+	// MaxConcurrent bounds simultaneous refreshes. The upstream source applies
+	// its own rate gate, so this ceiling exists to keep database and alert
+	// dispatch latency off the critical path, not to increase upstream load.
+	MaxConcurrent int
 }
 
 func (w *Worker) Run(ctx context.Context) {
@@ -54,12 +65,29 @@ func (w *Worker) poll(ctx context.Context) {
 		slog.ErrorContext(ctx, "list active watches", "error", err)
 		return
 	}
+	limit := w.MaxConcurrent
+	if limit <= 0 {
+		limit = defaultMaxConcurrent
+	}
+
+	slots := make(chan struct{}, limit)
+	var wg sync.WaitGroup
 	for _, item := range items {
 		if err := ctx.Err(); err != nil {
+			break
+		}
+		select {
+		case slots <- struct{}{}:
+		case <-ctx.Done():
+			wg.Wait()
 			return
 		}
-		w.refresh(ctx, item)
+		wg.Go(func() {
+			defer func() { <-slots }()
+			w.refresh(ctx, item)
+		})
 	}
+	wg.Wait()
 }
 
 func (w *Worker) refresh(ctx context.Context, item ActiveWatch) {

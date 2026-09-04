@@ -260,6 +260,8 @@ func run(ctx context.Context) error {
 		Mailer:   mailer,
 		Push:     pusher,
 		Interval: cfg.WatchPollInterval,
+
+		MaxConcurrent: cfg.WatchPollConcurrency,
 	}
 	go worker.Run(ctx)
 
