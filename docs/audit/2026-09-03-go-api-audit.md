@@ -121,11 +121,37 @@ The suite is genuine: 21 packages with tests, all passing under `-race`. Gaps wo
 
 ## 9. P0 fix log
 
-| ID | Status | Commit |
+Branch `audit/2026-09-p0`, cut from `make-the-business-tier-honest`. Each fix was written test-first.
+
+| ID | Status | Commit | Test written first |
+|---|---|---|---|
+| G3 bounded cache | **fixed** | `f5e311d` | eviction at capacity; least-recently-used entry evicted, most-recently-used survives |
+| G4 concurrent watch worker | **fixed** | `426f67d` | bounded parallel refresh reaches the ceiling and never exceeds it; cancelled context stops the poll |
+| G6 N+1 batch shares | **fixed** | `488d7fb` | batch returns only requested watches; other accounts' shares do not leak; expired shares omitted |
+| G1 `/metrics` | **fixed** | `1c4412c` | endpoint served unauthenticated; requests labelled by route pattern; unmatched paths do not leak into labels |
+| G2 rate limiting | **fixed** | `a810abe` | 429 past the limit; limits are per-client not global; health probes exempt; disabled when unconfigured |
+| G5 Business plan map | out of scope this pass | | |
+
+New configuration, all with safe defaults:
+
+| Variable | Default | Effect |
 |---|---|---|
-| G1 `/metrics` | pending | |
-| G2 rate limiting | pending | |
-| G3 bounded cache | pending | |
-| G4 concurrent watch worker | pending | |
-| G6 N+1 batch shares | pending | |
-| G5 Business plan map | out of scope this pass | |
+| `AVIATION_CACHE_MAX_ENTRIES` | 5000 | cache ceiling |
+| `WATCH_POLL_CONCURRENCY` | 8 | simultaneous watch refreshes |
+| `PUBLIC_RATE_LIMIT_PER_MINUTE` | 60 | per client IP on public routes |
+| `AUTH_RATE_LIMIT_PER_MINUTE` | 300 | per account on `/v1` |
+
+Add these to `secrets/skyvisor/skyvisor-runtime.example.yaml` when tuning away from the defaults.
+
+Verification after the last fix:
+
+| Check | Result |
+|---|---|
+| `go vet ./...` | clean |
+| `golangci-lint run ./...` | 0 issues |
+| `go test -race -count=1 ./...` | all pass |
+| `GOWORK=off go build ./...` | pass |
+| `govulncheck ./...` | **0 reachable vulnerabilities** (3 in required modules, none called) |
+| `skyvisor-go-shared`, `skyvisor-mcp`, `skyvisor-insight-client` | build and test clean, unaffected |
+
+New dependencies: `github.com/prometheus/client_golang v1.24.1`, `github.com/go-chi/httprate v0.16.0`.
