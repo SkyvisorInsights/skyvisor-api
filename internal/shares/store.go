@@ -23,6 +23,9 @@ type Store interface {
 	Create(ctx context.Context, accountID, watchID, flightNumber, label string, ttl time.Duration) (domain.ShareLink, error)
 	GetByToken(ctx context.Context, token string) (ShareRecord, error)
 	GetByWatch(ctx context.Context, accountID, watchID string) (domain.ShareLink, error)
+	// GetByWatches resolves many watches in one round trip, keyed by watch ID.
+	// Watches without a live share are absent from the map rather than an error.
+	GetByWatches(ctx context.Context, accountID string, watchIDs []string) (map[string]domain.ShareLink, error)
 	Revoke(ctx context.Context, accountID, token string) error
 }
 
@@ -114,6 +117,28 @@ func (s *MemoryStore) GetByWatch(_ context.Context, accountID, watchID string) (
 		return domain.ShareLink{}, ErrExpired
 	}
 	return item.ShareLink, nil
+}
+
+func (s *MemoryStore) GetByWatches(_ context.Context, accountID string, watchIDs []string) (map[string]domain.ShareLink, error) {
+	if len(watchIDs) == 0 {
+		return map[string]domain.ShareLink{}, nil
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	now := s.now().UTC()
+	links := make(map[string]domain.ShareLink, len(watchIDs))
+	for _, watchID := range watchIDs {
+		token, ok := s.byWatch[accountID+"|"+watchID]
+		if !ok {
+			continue
+		}
+		item := s.byToken[token]
+		if now.After(item.ExpiresAt) {
+			continue
+		}
+		links[watchID] = item.ShareLink
+	}
+	return links, nil
 }
 
 func (s *MemoryStore) Revoke(_ context.Context, accountID, token string) error {

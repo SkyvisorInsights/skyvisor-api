@@ -86,6 +86,41 @@ func (s *PostgresStore) GetByToken(ctx context.Context, token string) (ShareReco
 	return record, nil
 }
 
+// GetByWatches resolves share links for many watches in one query. The watch
+// list endpoint previously issued one GetByWatch per row, so a page of watches
+// cost a round trip each.
+//
+// DISTINCT ON keeps the newest live share per watch, matching the
+// order-by-created-at-desc-limit-1 semantics of the single-row lookup.
+func (s *PostgresStore) GetByWatches(ctx context.Context, accountID string, watchIDs []string) (map[string]domain.ShareLink, error) {
+	links := make(map[string]domain.ShareLink, len(watchIDs))
+	if len(watchIDs) == 0 {
+		return links, nil
+	}
+	rows, err := s.pool.Query(ctx, `
+		select distinct on (watch_id) token, watch_id::text, expires_at, created_at
+		from share_links
+		where account_id = $1 and watch_id = any($2) and expires_at > now()
+		order by watch_id, created_at desc
+	`, accountID, watchIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var link domain.ShareLink
+		if err := rows.Scan(&link.Token, &link.WatchID, &link.ExpiresAt, &link.CreatedAt); err != nil {
+			return nil, err
+		}
+		link.URLPath = "/share/" + link.Token
+		links[link.WatchID] = link
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return links, nil
+}
+
 func (s *PostgresStore) GetByWatch(ctx context.Context, accountID, watchID string) (domain.ShareLink, error) {
 	var link domain.ShareLink
 	err := s.pool.QueryRow(ctx, `

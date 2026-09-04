@@ -60,11 +60,20 @@ func listWatchesWithShares(store watches.Store, shareStore shares.Store, teamSto
 				}
 			}
 		}
-		if shareStore != nil {
+		if shareStore != nil && len(items) > 0 {
+			watchIDs := make([]string, 0, len(items))
 			for i := range items {
-				if link, linkErr := shareStore.GetByWatch(r.Context(), account.ID, items[i].ID); linkErr == nil {
-					copyLink := link
-					items[i].Share = &copyLink
+				watchIDs = append(watchIDs, items[i].ID)
+			}
+			links, linkErr := shareStore.GetByWatches(r.Context(), account.ID, watchIDs)
+			if linkErr != nil {
+				slog.WarnContext(r.Context(), "load watch share links", "error", linkErr)
+			} else {
+				for i := range items {
+					if link, ok := links[items[i].ID]; ok {
+						copyLink := link
+						items[i].Share = &copyLink
+					}
 				}
 			}
 		}
