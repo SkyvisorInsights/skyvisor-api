@@ -235,8 +235,12 @@ func run(ctx context.Context) error {
 		Hub:          hub,
 		Billing:      billingService,
 		AdminToken:   cfg.AdminAPIToken,
-		Mailer:       mailer,
-		Ready:        pool.Ping,
+		RateLimits: httpapi.RateLimitConfig{
+			PublicPerMinute:        cfg.PublicRateLimitPerMinute,
+			AuthenticatedPerMinute: cfg.AuthRateLimitPerMinute,
+		},
+		Mailer: mailer,
+		Ready:  pool.Ping,
 	})
 	server := &http.Server{
 		Addr:              cfg.Address,

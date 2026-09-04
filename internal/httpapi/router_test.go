@@ -777,3 +777,21 @@ func TestAnalyticsAndExportPaywall(t *testing.T) {
 		t.Fatalf("csv body = %s", csv.Body.String())
 	}
 }
+
+func newTestRouterWithRateLimit(limits RateLimitConfig) http.Handler {
+	return New(Dependencies{
+		Auth:        fakeVerifier{},
+		Accounts:    accounts.NewMemoryStore(),
+		Trips:       trips.NewMemoryStore(),
+		Watches:     watches.NewMemoryStore(),
+		Shares:      shares.NewMemoryStore(),
+		Devices:     devices.NewMemoryStore(),
+		Operations:  operations.NewMemoryStore(),
+		TrustShares: trustshares.NewMemoryStore(),
+		Flights:     aviation.StaticSource{},
+		Importer:    fakeImporter{},
+		Billing:     billing.New(billing.Config{DevMode: true}),
+		Ready:       func(context.Context) error { return nil },
+		RateLimits:  limits,
+	})
+}

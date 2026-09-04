@@ -65,6 +65,9 @@ type Dependencies struct {
 	// AdminToken guards the operator-only plan endpoint. Empty, or shorter than
 	// minAdminTokenLength, and the route is never mounted.
 	AdminToken string
+
+	// RateLimits bounds request rates. Zero values disable limiting.
+	RateLimits RateLimitConfig
 }
 
 func New(deps Dependencies) http.Handler {
@@ -127,14 +130,24 @@ func New(deps Dependencies) http.Handler {
 		slog.Warn("admin plan endpoint not mounted: ADMIN_API_TOKEN is shorter than the minimum",
 			"minimum_length", minAdminTokenLength)
 	}
-	// Public pickup page for shared watches (no auth).
-	r.Get("/public/shares/{token}", publicShare(deps.Shares, deps.Flights))
-	// Public, revocable trust report snapshot (no auth).
-	r.Get("/public/trust-shares/{token}", publicTrustShare(deps.TrustShares))
+	// Public routes carry no credential and still reach Postgres and the metered
+	// upstream provider, so they are limited by client IP. Health probes and
+	// /metrics stay outside this group: the kubelet and the scraper must never
+	// be throttled.
+	r.Group(func(public chi.Router) {
+		public.Use(limitByIP(deps.RateLimits.PublicPerMinute))
+		// Public pickup page for shared watches (no auth).
+		public.Get("/public/shares/{token}", publicShare(deps.Shares, deps.Flights))
+		// Public, revocable trust report snapshot (no auth).
+		public.Get("/public/trust-shares/{token}", publicTrustShare(deps.TrustShares))
+	})
 
 	r.Route("/v1", func(api chi.Router) {
 		api.Use(bearerAuth(deps.Auth, deps.PATs))
 		api.Use(resolveAccount(deps.Accounts))
+		// After resolveAccount, so the limiter keys on the account rather than
+		// the address several colleagues share.
+		api.Use(skipSSE(limitByAccount(deps.RateLimits.AuthenticatedPerMinute)))
 		api.Use(mcpMetering(deps.Usage))
 		if deps.PATs != nil {
 			api.Get("/pats", listPATs(deps.PATs))
