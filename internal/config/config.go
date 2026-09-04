@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/SkyvisorInsights/skyvisor-api/internal/aviation"
 )
 
 type Config struct {
@@ -43,6 +45,7 @@ type Config struct {
 	SituationEnabled        bool
 	SituationPollTick       time.Duration
 	SituationMaxConcurrent  int
+	AviationCacheMaxEntries int
 	SituationRetention      time.Duration
 	SituationDisabledLayers []string
 	// SituationUserAgent is load-bearing rather than courtesy: USGS, EMSC,
@@ -102,6 +105,7 @@ func Load() (Config, error) {
 		GenAIModel:              value("GENAI_MODEL", "gemini-2.5-flash"),
 		SituationEnabled:        envTruthy("SITUATION_ENABLED"),
 		SituationMaxConcurrent:  envInt("SITUATION_MAX_CONCURRENT", 4),
+		AviationCacheMaxEntries: envInt("AVIATION_CACHE_MAX_ENTRIES", aviation.DefaultCacheCapacity),
 		SituationDisabledLayers: envList("SITUATION_DISABLED_LAYERS"),
 		SituationUserAgent:      value("SITUATION_USER_AGENT", "skyvisor-insight/1.0 (+https://skyvisor.app)"),
 		NASAFirmsMapKey:         os.Getenv("NASA_FIRMS_MAP_KEY"),

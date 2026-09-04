@@ -167,7 +167,7 @@ func run(ctx context.Context) error {
 		// Publish, and the scheduler is built before the hub is.
 		situationScheduler.Broadcaster = hub
 	}
-	flightSource := aviation.NewCachedSource(aviation.New(cfg.AviationstackKey), 45*time.Second, 200*time.Millisecond)
+	flightSource := aviation.NewCachedSource(aviation.New(cfg.AviationstackKey), 45*time.Second, 200*time.Millisecond, cfg.AviationCacheMaxEntries)
 	accountStore := accounts.NewPostgresStore(pool)
 	watchStore := watches.NewPostgresStore(pool)
 	deviceStore := devices.NewPostgresStore(pool)
