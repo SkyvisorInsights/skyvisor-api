@@ -95,6 +95,12 @@ func New(deps Dependencies) http.Handler {
 		"application/geo+json",
 		"text/csv",
 	))
+	// Scraped in-cluster by Grafana Alloy via the prometheus.io/scrape pod
+	// annotation, which presents no credentials, so this sits outside the OIDC
+	// group alongside the health probes.
+	metrics := newMetricsRegistry()
+	r.Use(metrics.middleware)
+	r.Handle("/metrics", metrics.handler())
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
