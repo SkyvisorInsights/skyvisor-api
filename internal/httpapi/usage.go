@@ -87,7 +87,10 @@ func usageLimitMessage(kind string, ents domain.Entitlements) string {
 	switch kind {
 	case domain.UsageKindMCPAction:
 		if ents.MCPDailyActionLimit == 0 {
-			return "Free MCP access is read-only. Upgrade to Pro for action tools."
+			// Keyed on the limit, not on the plan, so it must not name one:
+			// Free carries an action budget now, and hardcoding "Free" here
+			// would misreport whichever plan actually had a zero limit.
+			return "This plan has no MCP action budget. Upgrade for action tools."
 		}
 		return "Daily MCP action quota reached for your plan."
 	case domain.UsageKindAssistant:
