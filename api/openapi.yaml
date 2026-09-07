@@ -2686,7 +2686,7 @@ components:
           description: -1 unlimited; Free 100
         mcp_daily_action_limit:
           type: integer
-          description: -1 unlimited; Free 0 (read-only MCP)
+          description: -1 unlimited; Free 5
         assistant_daily_limit:
           type: integer
           description: -1 unlimited; Free 10
