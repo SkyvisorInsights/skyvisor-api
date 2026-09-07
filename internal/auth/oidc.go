@@ -13,15 +13,47 @@ import (
 
 var ErrInvalidToken = errors.New("invalid identity token")
 
+// Authentication methods recorded on Principal.Method.
+const (
+	// MethodOIDC is an interactive sign-in. Only these callers may manage
+	// tokens or approve OAuth grants.
+	MethodOIDC = "oidc"
+	// MethodPAT is a user-minted personal access token.
+	MethodPAT = "pat"
+	// MethodOAuth is a delegated OAuth access token held by a registered
+	// client, and is the only method whose Scopes are enforced.
+	MethodOAuth = "oauth"
+)
+
 type Principal struct {
 	Issuer        string `json:"issuer"`
 	Subject       string `json:"subject"`
 	Email         string `json:"email,omitempty"`
 	EmailVerified bool   `json:"email_verified,omitempty"`
 	Name          string `json:"name,omitempty"`
-	// Method records how the caller authenticated: "oidc" (default) or "pat".
-	// PAT-authenticated callers may not manage personal access tokens.
+	// Method records how the caller authenticated: "oidc" (default), "pat", or
+	// "oauth". Only "oidc" callers may manage tokens or approve OAuth grants;
+	// see requireOIDC.
 	Method string `json:"-"`
+	// Scopes are the granted OAuth scopes, set only when Method is "oauth".
+	// An empty slice on the "oidc" and "pat" paths means unrestricted: those
+	// credentials represent the user directly rather than a delegated grant.
+	Scopes []string `json:"-"`
+}
+
+// HasScope reports whether the principal may exercise the named scope.
+// Credentials that are not delegated OAuth grants carry no scope list and are
+// unrestricted, so they satisfy every scope.
+func (p Principal) HasScope(scope string) bool {
+	if p.Method != "oauth" {
+		return true
+	}
+	for _, s := range p.Scopes {
+		if s == scope {
+			return true
+		}
+	}
+	return false
 }
 
 type Verifier interface {

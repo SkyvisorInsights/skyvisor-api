@@ -17,9 +17,20 @@ type Config struct {
 	DatabaseURL string
 	// AutoMigrate runs golang-migrate on API process start when true.
 	// Default false: production uses the Helm migrate Job; set true locally.
-	AutoMigrate       bool
-	OIDCIssuerURL     string
-	OIDCAudience      string
+	AutoMigrate   bool
+	OIDCIssuerURL string
+	OIDCAudience  string
+
+	// PublicBaseURL is this API's externally reachable origin. It is the
+	// issuer in the OAuth authorization server metadata and the prefix of
+	// every endpoint advertised there, so it must match what MCP clients
+	// actually dial or discovery fails.
+	PublicBaseURL string
+	// WebBaseURL is the web app's origin. OAuth authorization redirects the
+	// browser there for consent: the API is a JWT resource server with no
+	// session of its own, so the web app, which is already the OIDC client,
+	// is the only place that knows who is signed in.
+	WebBaseURL        string
 	AviationstackKey  string
 	GoogleAPIKey      string
 	GenAIModel        string
@@ -50,8 +61,11 @@ type Config struct {
 	// Rate limits, per minute. Zero disables that limiter.
 	PublicRateLimitPerMinute int
 	AuthRateLimitPerMinute   int
-	SituationRetention       time.Duration
-	SituationDisabledLayers  []string
+	// OAuthRegisterRateLimitPerMinute bounds dynamic client registration per
+	// IP. Kept low: it is unauthenticated and every call persists a row.
+	OAuthRegisterRateLimitPerMinute int
+	SituationRetention              time.Duration
+	SituationDisabledLayers         []string
 	// SituationUserAgent is load-bearing rather than courtesy: USGS, EMSC,
 	// GDACS and OurAirports throttle or block a default Go user agent.
 	SituationUserAgent string
@@ -104,6 +118,8 @@ func Load() (Config, error) {
 		AutoMigrate:              envTruthy("AUTO_MIGRATE"),
 		OIDCIssuerURL:            os.Getenv("OIDC_ISSUER_URL"),
 		OIDCAudience:             os.Getenv("OIDC_AUDIENCE"),
+		PublicBaseURL:            strings.TrimRight(value("PUBLIC_BASE_URL", "http://127.0.0.1:8080"), "/"),
+		WebBaseURL:               strings.TrimRight(value("WEB_BASE_URL", "http://127.0.0.1:6969"), "/"),
 		AviationstackKey:         os.Getenv("AVIATIONSTACK_API_KEY"),
 		GoogleAPIKey:             os.Getenv("GOOGLE_API_KEY"),
 		GenAIModel:               value("GENAI_MODEL", "gemini-2.5-flash"),
@@ -113,37 +129,39 @@ func Load() (Config, error) {
 		WatchPollConcurrency:     envInt("WATCH_POLL_CONCURRENCY", 8),
 		PublicRateLimitPerMinute: envInt("PUBLIC_RATE_LIMIT_PER_MINUTE", 60),
 		AuthRateLimitPerMinute:   envInt("AUTH_RATE_LIMIT_PER_MINUTE", 300),
-		SituationDisabledLayers:  envList("SITUATION_DISABLED_LAYERS"),
-		SituationUserAgent:       value("SITUATION_USER_AGENT", "skyvisor-insight/1.0 (+https://skyvisor.app)"),
-		NASAFirmsMapKey:          os.Getenv("NASA_FIRMS_MAP_KEY"),
-		NOTAMClientID:            os.Getenv("FAA_NOTAM_CLIENT_ID"),
-		NOTAMClientSecret:        os.Getenv("FAA_NOTAM_CLIENT_SECRET"),
-		ReliefWebAppName:         os.Getenv("RELIEFWEB_APPNAME"),
-		StripeSecretKey:          os.Getenv("STRIPE_SECRET_KEY"),
-		StripeWebhookSecret:      os.Getenv("STRIPE_WEBHOOK_SECRET"),
-		StripePriceID:            os.Getenv("STRIPE_PRICE_ID"),
-		StripeSuccessURL:         value("STRIPE_SUCCESS_URL", "http://127.0.0.1:6969/watches?upgraded=1"),
-		StripeCancelURL:          value("STRIPE_CANCEL_URL", "http://127.0.0.1:6969/watches?checkout=cancelled"),
-		StripePortalReturnURL:    value("STRIPE_PORTAL_RETURN_URL", "http://127.0.0.1:6969/settings"),
-		StripeAllowPromoCodes:    os.Getenv("STRIPE_ALLOW_PROMO_CODES") == "true" || os.Getenv("STRIPE_ALLOW_PROMO_CODES") == "1",
-		BillingDevMode:           os.Getenv("BILLING_DEV_MODE") == "true" || os.Getenv("BILLING_DEV_MODE") == "1",
-		AdminAPIToken:            os.Getenv("ADMIN_API_TOKEN"),
-		WatchPollInterval:        45 * time.Second,
-		SMTPHost:                 os.Getenv("SMTP_HOST"),
-		ResendAPIKey:             os.Getenv("RESEND_API_KEY"),
-		SMTPPort:                 value("SMTP_PORT", "587"),
-		SMTPUsername:             os.Getenv("SMTP_USERNAME"),
-		SMTPPassword:             os.Getenv("SMTP_PASSWORD"),
-		SMTPFrom:                 os.Getenv("SMTP_FROM"),
-		APNSKeyPath:              os.Getenv("APNS_KEY_PATH"),
-		APNSKeyPEM:               os.Getenv("APNS_KEY_PEM"),
-		APNSKeyID:                os.Getenv("APNS_KEY_ID"),
-		APNSTeamID:               os.Getenv("APNS_TEAM_ID"),
-		APNSTopic:                os.Getenv("APNS_TOPIC"),
-		APNSProduction:           os.Getenv("APNS_PRODUCTION") == "true" || os.Getenv("APNS_PRODUCTION") == "1",
-		WebhookSigningKey:        os.Getenv("WEBHOOK_SIGNING_KEY"),
-		ReadHeaderTimeout:        5 * time.Second,
-		ReadTimeout:              10 * time.Second,
+
+		OAuthRegisterRateLimitPerMinute: envInt("OAUTH_REGISTER_RATE_LIMIT_PER_MINUTE", 10),
+		SituationDisabledLayers:         envList("SITUATION_DISABLED_LAYERS"),
+		SituationUserAgent:              value("SITUATION_USER_AGENT", "skyvisor-insight/1.0 (+https://skyvisor.app)"),
+		NASAFirmsMapKey:                 os.Getenv("NASA_FIRMS_MAP_KEY"),
+		NOTAMClientID:                   os.Getenv("FAA_NOTAM_CLIENT_ID"),
+		NOTAMClientSecret:               os.Getenv("FAA_NOTAM_CLIENT_SECRET"),
+		ReliefWebAppName:                os.Getenv("RELIEFWEB_APPNAME"),
+		StripeSecretKey:                 os.Getenv("STRIPE_SECRET_KEY"),
+		StripeWebhookSecret:             os.Getenv("STRIPE_WEBHOOK_SECRET"),
+		StripePriceID:                   os.Getenv("STRIPE_PRICE_ID"),
+		StripeSuccessURL:                value("STRIPE_SUCCESS_URL", "http://127.0.0.1:6969/watches?upgraded=1"),
+		StripeCancelURL:                 value("STRIPE_CANCEL_URL", "http://127.0.0.1:6969/watches?checkout=cancelled"),
+		StripePortalReturnURL:           value("STRIPE_PORTAL_RETURN_URL", "http://127.0.0.1:6969/settings"),
+		StripeAllowPromoCodes:           os.Getenv("STRIPE_ALLOW_PROMO_CODES") == "true" || os.Getenv("STRIPE_ALLOW_PROMO_CODES") == "1",
+		BillingDevMode:                  os.Getenv("BILLING_DEV_MODE") == "true" || os.Getenv("BILLING_DEV_MODE") == "1",
+		AdminAPIToken:                   os.Getenv("ADMIN_API_TOKEN"),
+		WatchPollInterval:               45 * time.Second,
+		SMTPHost:                        os.Getenv("SMTP_HOST"),
+		ResendAPIKey:                    os.Getenv("RESEND_API_KEY"),
+		SMTPPort:                        value("SMTP_PORT", "587"),
+		SMTPUsername:                    os.Getenv("SMTP_USERNAME"),
+		SMTPPassword:                    os.Getenv("SMTP_PASSWORD"),
+		SMTPFrom:                        os.Getenv("SMTP_FROM"),
+		APNSKeyPath:                     os.Getenv("APNS_KEY_PATH"),
+		APNSKeyPEM:                      os.Getenv("APNS_KEY_PEM"),
+		APNSKeyID:                       os.Getenv("APNS_KEY_ID"),
+		APNSTeamID:                      os.Getenv("APNS_TEAM_ID"),
+		APNSTopic:                       os.Getenv("APNS_TOPIC"),
+		APNSProduction:                  os.Getenv("APNS_PRODUCTION") == "true" || os.Getenv("APNS_PRODUCTION") == "1",
+		WebhookSigningKey:               os.Getenv("WEBHOOK_SIGNING_KEY"),
+		ReadHeaderTimeout:               5 * time.Second,
+		ReadTimeout:                     10 * time.Second,
 		// Streaming responses such as SSE manage their own lifecycle, so an
 		// absolute server write deadline would terminate healthy connections.
 		WriteTimeout: 0,

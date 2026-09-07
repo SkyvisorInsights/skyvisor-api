@@ -14,12 +14,17 @@ import (
 	"github.com/google/uuid"
 )
 
-// requireOIDC blocks PAT-authenticated callers: a stolen PAT must not be able
-// to mint or revoke tokens.
+// requireOIDC restricts a route to callers who signed in interactively.
+//
+// Both delegated credential types are refused: a stolen PAT must not be able
+// to mint or revoke tokens, and a delegated OAuth token must not be able to
+// approve further grants, which would let a connector widen its own access or
+// authorize another one. The check is an allowlist rather than a list of
+// blocked methods so a credential type added later is refused by default.
 func requireOIDC(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		principal, ok := auth.PrincipalFromContext(r.Context())
-		if !ok || principal.Method == "pat" {
+		if !ok || principal.Method != auth.MethodOIDC {
 			writeError(w, http.StatusForbidden, "oidc_required", "Sign in on the web to manage access tokens")
 			return
 		}

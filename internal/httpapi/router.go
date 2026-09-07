@@ -23,6 +23,7 @@ import (
 	"github.com/SkyvisorInsights/skyvisor-api/internal/events"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/integrations"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/notify"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/oauth"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/operations"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/pats"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/services"
@@ -53,6 +54,7 @@ type Dependencies struct {
 	TrustShares  trustshares.Store
 	Integrations *integrations.Service
 	PATs         pats.Store
+	OAuth        oauth.Store
 	Flights      aviation.Source
 	Assistant    assistant.Service
 	Situation    *services.Situation
@@ -68,6 +70,10 @@ type Dependencies struct {
 
 	// RateLimits bounds request rates. Zero values disable limiting.
 	RateLimits RateLimitConfig
+
+	// OAuthConfig carries the origins the authorization server advertises.
+	// The OAuth routes are mounted only when it and OAuth are both set.
+	OAuthConfig OAuthConfig
 }
 
 func New(deps Dependencies) http.Handler {
@@ -142,17 +148,47 @@ func New(deps Dependencies) http.Handler {
 		public.Get("/public/trust-shares/{token}", publicTrustShare(deps.TrustShares))
 	})
 
+	// OAuth authorization server for MCP clients. These routes carry no
+	// bearer token by definition: they are how a client obtains one.
+	if deps.OAuth != nil && deps.OAuthConfig.usable() {
+		r.Group(func(pub chi.Router) {
+			pub.Use(limitByIP(deps.RateLimits.PublicPerMinute))
+			pub.Get("/.well-known/oauth-authorization-server", authorizationServerMetadata(deps.OAuthConfig))
+			pub.Get("/oauth/authorize", authorize(deps.OAuth, deps.OAuthConfig))
+			pub.Post("/oauth/token", tokenEndpoint(deps.OAuth, deps.PATs))
+			pub.Post("/oauth/revoke", revokeEndpoint(deps.PATs))
+		})
+		// Registration is the only unauthenticated endpoint that writes, so
+		// it gets its own tighter budget rather than sharing the public one
+		// with read routes.
+		r.Group(func(reg chi.Router) {
+			reg.Use(limitByIP(deps.RateLimits.OAuthRegisterPerMinute))
+			reg.Post("/oauth/register", registerClient(deps.OAuth))
+		})
+	} else if deps.OAuth != nil {
+		slog.Warn("oauth routes not mounted: PUBLIC_BASE_URL or WEB_BASE_URL is empty")
+	}
+
 	r.Route("/v1", func(api chi.Router) {
 		api.Use(bearerAuth(deps.Auth, deps.PATs))
 		api.Use(resolveAccount(deps.Accounts))
 		// After resolveAccount, so the limiter keys on the account rather than
 		// the address several colleagues share.
 		api.Use(skipSSE(limitByAccount(deps.RateLimits.AuthenticatedPerMinute)))
+		// Scope enforcement sits before metering so a request the grant does
+		// not permit is refused rather than counted against a quota.
+		api.Use(requireOAuthScope)
 		api.Use(mcpMetering(deps.Usage))
 		if deps.PATs != nil {
 			api.Get("/pats", listPATs(deps.PATs))
 			api.Post("/pats", createPAT(deps.PATs))
 			api.Delete("/pats/{id}", revokePAT(deps.PATs))
+		}
+		if deps.OAuth != nil {
+			// Consent approval is authenticated as the signed-in user, so it
+			// belongs inside /v1 rather than with the public OAuth routes.
+			api.Post("/oauth/authorize", approveAuthorization(deps.OAuth))
+			api.Get("/oauth/clients/{clientID}", describeClient(deps.OAuth))
 		}
 		api.Get("/me", meHandler(deps.Watches))
 		api.Patch("/me/preferences", updatePreferences(deps.Accounts, deps.Watches))
@@ -679,6 +715,12 @@ func bearerAuth(verifier auth.Verifier, patStore pats.Store) func(http.Handler) 
 					writeError(w, http.StatusUnauthorized, "unauthorized", "Personal access tokens are not enabled")
 					return
 				}
+				// A refresh token is not a credential for this API. Rejecting
+				// it on shape keeps it from reaching a database lookup at all.
+				if kind, _ := pats.KindFromToken(rawToken); kind == pats.KindOAuthRefresh {
+					writeError(w, http.StatusUnauthorized, "unauthorized", "A refresh token cannot be used as a bearer token")
+					return
+				}
 				identity, err := patStore.Authenticate(r.Context(), rawToken)
 				if err != nil {
 					if !errors.Is(err, pats.ErrInvalid) {
@@ -687,7 +729,13 @@ func bearerAuth(verifier auth.Verifier, patStore pats.Store) func(http.Handler) 
 					writeError(w, http.StatusUnauthorized, "unauthorized", "The access token is invalid, revoked, or expired")
 					return
 				}
-				principal := auth.Principal{Issuer: identity.Issuer, Subject: identity.Subject, Method: "pat"}
+				principal := auth.Principal{Issuer: identity.Issuer, Subject: identity.Subject}
+				if identity.Kind == pats.KindOAuthAccess {
+					principal.Method = auth.MethodOAuth
+					principal.Scopes = oauth.ScopeList(identity.Scope)
+				} else {
+					principal.Method = auth.MethodPAT
+				}
 				next.ServeHTTP(w, r.WithContext(auth.WithPrincipal(r.Context(), principal)))
 				return
 			}
@@ -700,7 +748,7 @@ func bearerAuth(verifier auth.Verifier, patStore pats.Store) func(http.Handler) 
 				writeError(w, http.StatusUnauthorized, "unauthorized", "A valid identity token is required")
 				return
 			}
-			principal.Method = "oidc"
+			principal.Method = auth.MethodOIDC
 			next.ServeHTTP(w, r.WithContext(auth.WithPrincipal(r.Context(), principal)))
 		})
 	}

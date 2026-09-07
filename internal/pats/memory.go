@@ -27,7 +27,11 @@ func NewMemoryStore() *MemoryStore {
 }
 
 func (s *MemoryStore) Create(_ context.Context, input CreateInput) (CreateResult, error) {
-	plaintext, err := newPlaintext()
+	input, err := normalizeKind(input)
+	if err != nil {
+		return CreateResult{}, err
+	}
+	plaintext, err := newPlaintext(input.Kind)
 	if err != nil {
 		return CreateResult{}, err
 	}
@@ -40,11 +44,27 @@ func (s *MemoryStore) Create(_ context.Context, input CreateInput) (CreateResult
 		e := now.Add(input.TTL)
 		expires = &e
 	}
-	token := Token{ID: fmt.Sprintf("pat-%d", s.seq), Name: input.Name, CreatedAt: now, ExpiresAt: expires}
+	token := Token{
+		ID:        fmt.Sprintf("pat-%d", s.seq),
+		Name:      input.Name,
+		Kind:      input.Kind,
+		ClientID:  input.ClientID,
+		Scope:     input.Scope,
+		CreatedAt: now,
+		ExpiresAt: expires,
+	}
 	s.tokens[string(hash(plaintext))] = &memoryToken{
 		Token:     token,
 		accountID: input.AccountID,
-		identity:  Identity{Issuer: input.Issuer, Subject: input.Subject},
+		identity: Identity{
+			Issuer:    input.Issuer,
+			Subject:   input.Subject,
+			AccountID: input.AccountID,
+			Kind:      input.Kind,
+			Scope:     input.Scope,
+			ClientID:  input.ClientID,
+			TokenID:   token.ID,
+		},
 	}
 	return CreateResult{Token: token, Plaintext: plaintext}, nil
 }
@@ -66,6 +86,19 @@ func (s *MemoryStore) Revoke(_ context.Context, accountID, tokenID string) error
 	defer s.mu.Unlock()
 	for _, t := range s.tokens {
 		if t.accountID == accountID && t.ID == tokenID && t.RevokedAt == nil {
+			now := s.now().UTC()
+			t.RevokedAt = &now
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
+func (s *MemoryStore) RevokeByID(_ context.Context, tokenID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, t := range s.tokens {
+		if t.ID == tokenID && t.RevokedAt == nil {
 			now := s.now().UTC()
 			t.RevokedAt = &now
 			return nil

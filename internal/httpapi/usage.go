@@ -56,14 +56,22 @@ func isUsageExempt(r *http.Request) bool {
 	return path == "/v1/usage" || path == "/v1/me" || path == "/v1/me/preferences"
 }
 
-func classifyMCPRequest(r *http.Request, ents domain.Entitlements) (kind string, limit int) {
-	method := r.Method
-	path := r.URL.Path
-	action := method != http.MethodGet && method != http.MethodHead && method != http.MethodOptions
-	if path == "/v1/assistant" || strings.HasSuffix(path, "/what-if") {
-		action = true
+// isActionRequest reports whether a request does something rather than merely
+// reads. Both the MCP quota and OAuth scope enforcement key off this, so they
+// share one definition: a request that costs an action must also be the one
+// that requires permission to act.
+func isActionRequest(r *http.Request) bool {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
+		return true
 	}
-	if action {
+	// These read no state but consume provider or model budget, so they count
+	// as actions even when issued as GET.
+	path := r.URL.Path
+	return path == "/v1/assistant" || strings.HasSuffix(path, "/what-if")
+}
+
+func classifyMCPRequest(r *http.Request, ents domain.Entitlements) (kind string, limit int) {
+	if isActionRequest(r) {
 		return domain.UsageKindMCPAction, ents.MCPDailyActionLimit
 	}
 	return domain.UsageKindMCPRead, ents.MCPDailyReadLimit

@@ -24,6 +24,7 @@ import (
 	"github.com/SkyvisorInsights/skyvisor-api/internal/httpapi"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/integrations"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/notify"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/oauth"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/operations"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/pats"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/push"
@@ -228,6 +229,7 @@ func run(ctx context.Context) error {
 		TrustShares:  trustshares.NewPostgresStore(pool),
 		Integrations: integrationService,
 		PATs:         pats.NewPostgresStore(pool),
+		OAuth:        oauth.NewPostgresStore(pool),
 		Flights:      flightSource,
 		Assistant:    ai,
 		Situation:    situationService,
@@ -238,6 +240,11 @@ func run(ctx context.Context) error {
 		RateLimits: httpapi.RateLimitConfig{
 			PublicPerMinute:        cfg.PublicRateLimitPerMinute,
 			AuthenticatedPerMinute: cfg.AuthRateLimitPerMinute,
+			OAuthRegisterPerMinute: cfg.OAuthRegisterRateLimitPerMinute,
+		},
+		OAuthConfig: httpapi.OAuthConfig{
+			PublicBaseURL: cfg.PublicBaseURL,
+			WebBaseURL:    cfg.WebBaseURL,
 		},
 		Mailer: mailer,
 		Ready:  pool.Ping,

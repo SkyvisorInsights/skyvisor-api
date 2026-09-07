@@ -119,6 +119,297 @@ paths:
           description: PAT-authenticated callers may not manage tokens
         "404":
           description: Token not found for this account
+  /.well-known/oauth-authorization-server:
+    get:
+      operationId: oauthAuthorizationServerMetadata
+      summary: OAuth 2.0 authorization server metadata (RFC 8414)
+      description: >-
+        Discovery document for MCP clients. Mounted only when PUBLIC_BASE_URL
+        and WEB_BASE_URL are both configured.
+      security: []
+      responses:
+        "200":
+          description: Authorization server metadata
+          content:
+            application/json:
+              schema:
+                type: object
+  /oauth/register:
+    post:
+      operationId: registerOAuthClient
+      summary: Dynamic client registration (RFC 7591)
+      description: >-
+        Unauthenticated by design: one-click connect exists so a client nobody
+        has heard of can register itself. Only public clients are issued, so no
+        client_secret is returned and PKCE S256 is mandatory. IP rate limited
+        via OAUTH_REGISTER_RATE_LIMIT_PER_MINUTE.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [redirect_uris]
+              properties:
+                client_name:
+                  type: string
+                  maxLength: 120
+                redirect_uris:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  items:
+                    type: string
+                  description: >-
+                    HTTPS, loopback HTTP, or a dotted private-use scheme.
+                    Matched exactly at authorization time.
+                scope:
+                  type: string
+                  enum: ["skyvisor:read", "skyvisor:read skyvisor:act", "skyvisor:act"]
+                token_endpoint_auth_method:
+                  type: string
+                  enum: ["none"]
+                software_id:
+                  type: string
+                software_version:
+                  type: string
+      responses:
+        "201":
+          description: Client registered
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [client_id, redirect_uris]
+                properties:
+                  client_id:
+                    type: string
+                  client_name:
+                    type: string
+                  redirect_uris:
+                    type: array
+                    items:
+                      type: string
+                  grant_types:
+                    type: array
+                    items:
+                      type: string
+                  token_endpoint_auth_method:
+                    type: string
+                  scope:
+                    type: string
+                  client_id_issued_at:
+                    type: integer
+        "400":
+          $ref: "#/components/responses/OAuthError"
+  /oauth/authorize:
+    get:
+      operationId: oauthAuthorize
+      summary: Start the authorization code flow
+      description: >-
+        Redirects the browser to the web app's consent screen. The API holds no
+        session, so consent is rendered where the OIDC login already lives. An
+        invalid client_id or redirect_uri is reported directly rather than
+        redirected, per RFC 6749 section 4.1.2.1.
+      security: []
+      parameters:
+        - name: response_type
+          in: query
+          required: true
+          schema: { type: string, enum: ["code"] }
+        - name: client_id
+          in: query
+          required: true
+          schema: { type: string }
+        - name: redirect_uri
+          in: query
+          schema: { type: string }
+          description: Required unless the client registered exactly one URI
+        - name: code_challenge
+          in: query
+          required: true
+          schema: { type: string }
+        - name: code_challenge_method
+          in: query
+          required: true
+          schema: { type: string, enum: ["S256"] }
+        - name: scope
+          in: query
+          schema: { type: string }
+        - name: state
+          in: query
+          schema: { type: string }
+        - name: resource
+          in: query
+          schema: { type: string }
+          description: RFC 8707 resource indicator, bound to the issued token
+      responses:
+        "302":
+          description: Redirect to the consent screen, or back to the client with an error
+        "400":
+          $ref: "#/components/responses/OAuthError"
+  /oauth/token:
+    post:
+      operationId: oauthToken
+      summary: Exchange an authorization code or refresh token for an access token
+      description: >-
+        Form-encoded per RFC 6749. Refresh tokens are rotated on use: the
+        presented token is revoked as its replacement is issued.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [grant_type, client_id]
+              properties:
+                grant_type:
+                  type: string
+                  enum: ["authorization_code", "refresh_token"]
+                client_id:
+                  type: string
+                code:
+                  type: string
+                code_verifier:
+                  type: string
+                  description: RFC 7636 verifier, 43-128 unreserved characters
+                redirect_uri:
+                  type: string
+                refresh_token:
+                  type: string
+      responses:
+        "200":
+          description: Access and refresh tokens
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_token, token_type, expires_in]
+                properties:
+                  access_token:
+                    type: string
+                  token_type:
+                    type: string
+                    enum: ["Bearer"]
+                  expires_in:
+                    type: integer
+                  refresh_token:
+                    type: string
+                  scope:
+                    type: string
+        "400":
+          $ref: "#/components/responses/OAuthError"
+  /oauth/revoke:
+    post:
+      operationId: oauthRevoke
+      summary: Revoke an access or refresh token (RFC 7009)
+      description: >-
+        Possession of the token is the credential. An unknown or already
+        revoked token returns 200, so this is not a token oracle.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+      responses:
+        "200":
+          description: Token revoked, or was already unusable
+        "400":
+          $ref: "#/components/responses/OAuthError"
+  /v1/oauth/authorize:
+    post:
+      operationId: approveOAuthGrant
+      summary: Record the signed-in user's consent and mint an authorization code
+      description: >-
+        Called by the web consent screen. Requires OIDC authentication: a
+        delegated OAuth token must not be able to approve further grants, which
+        would let a connector widen its own access. Every parameter is
+        re-validated against the registered client, so values that passed
+        through the browser are not trusted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [client_id, code_challenge]
+              properties:
+                client_id:
+                  type: string
+                redirect_uri:
+                  type: string
+                code_challenge:
+                  type: string
+                state:
+                  type: string
+                scope:
+                  type: string
+                resource:
+                  type: string
+      responses:
+        "200":
+          description: Where to send the browser next
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [redirect_to]
+                properties:
+                  redirect_to:
+                    type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Only OIDC-authenticated callers may approve grants
+        "422":
+          description: Unknown client, unregistered redirect_uri, or invalid challenge or scope
+  /v1/oauth/clients/{clientID}:
+    get:
+      operationId: describeOAuthClient
+      summary: Describe a registered client for the consent screen
+      description: >-
+        The consent screen shows this name rather than one read from its own
+        query string, so the page cannot be made to vouch for an attacker's
+        label.
+      parameters:
+        - name: clientID
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Client metadata
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [client_id, client_name]
+                properties:
+                  client_id:
+                    type: string
+                  client_name:
+                    type: string
+                  redirect_uris:
+                    type: array
+                    items:
+                      type: string
+                  created_at:
+                    type: string
+                    format: date-time
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: Only OIDC-authenticated callers may read client metadata
+        "404":
+          description: Unknown client_id
   /v1/me:
     get:
       operationId: currentPrincipal
@@ -1581,6 +1872,21 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    OAuthError:
+      description: >-
+        OAuth error response per RFC 6749 section 5.2. Deliberately not the
+        house Error envelope: MCP clients parse these field names.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: string
+                example: invalid_grant
+              error_description:
+                type: string
     ServiceUnavailable:
       description: A required dependency is unavailable
       content:

@@ -16,6 +16,10 @@ type RateLimitConfig struct {
 	// Postgres and the metered upstream flight provider without a credential,
 	// so a loop against a leaked share token burns the provider quota.
 	PublicPerMinute int
+	// OAuthRegisterPerMinute limits dynamic client registration per IP. It is
+	// the only unauthenticated endpoint that writes, and every call creates a
+	// durable row, so it is budgeted well below the public read routes.
+	OAuthRegisterPerMinute int
 	// AuthenticatedPerMinute limits /v1 per account rather than per IP, so
 	// several users behind one corporate address do not share a budget.
 	AuthenticatedPerMinute int
