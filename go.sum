@@ -10,6 +10,8 @@ github.com/Microsoft/go-winio v0.6.2 h1:F2VQgta7ecxGYO8k3ZZz3RS8fVIXVxONVUPlNERo
 github.com/Microsoft/go-winio v0.6.2/go.mod h1:yd8OoFMLzJbo9gZq8j5qaps8bJ9aShtEA8Ipt1oGCvU=
 github.com/SkyvisorInsights/skyvisor-go-shared v0.4.0 h1:xaV+rQj3BYYHfXRgM4VQs6DygxkNWHYe0wQ454GDUCE=
 github.com/SkyvisorInsights/skyvisor-go-shared v0.4.0/go.mod h1:Tr8AmJjg1+U0m5qEvkjN/dcdDLwuIjsiqp1EyYVHHRs=
+github.com/SkyvisorInsights/skyvisor-go-shared v0.5.0 h1:kjraHY03pYcPszOSCbyS12/ak+I5gJT8AHQtNYFowA4=
+github.com/SkyvisorInsights/skyvisor-go-shared v0.5.0/go.mod h1:Tr8AmJjg1+U0m5qEvkjN/dcdDLwuIjsiqp1EyYVHHRs=
 github.com/beorn7/perks v1.0.1 h1:VlbKKnNfV8bJzeqoa4cOKqO6bYr3WgKZxO8Z16+hsOM=
 github.com/beorn7/perks v1.0.1/go.mod h1:G2ZrVWU2WbWT9wwq4/hrbKbnv/1ERSJQ0ibhJ6rlkpw=
 github.com/cenkalti/backoff/v5 v5.0.3 h1:ZN+IMa753KfX5hd8vVaMixjnqRZ3y8CuJKRKj1xcsSM=
