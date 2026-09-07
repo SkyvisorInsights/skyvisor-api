@@ -40,6 +40,77 @@ paths:
                 $ref: "#/components/schemas/UsageSnapshot"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /v1/agent/inbox:
+    get:
+      operationId: listAgentInbox
+      summary: Drain watch notifications queued for an agent
+      description: >-
+        The durable counterpart to the SSE stream. The event hub drops frames
+        for consumers that are not attached, which suits a browser tab and not
+        an agent: an agent is disconnected between turns and would miss almost
+        everything. Events persist here until acknowledged. Counts as an MCP
+        read.
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size; values above the maximum are clamped
+      responses:
+        "200":
+          description: Pending events, oldest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentInboxPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          description: limit is not a positive integer
+  /v1/agent/inbox/ack:
+    post:
+      operationId: ackAgentInbox
+      summary: Acknowledge drained inbox events
+      description: >-
+        Marks events so later drains skip them. Acknowledgement is not
+        deletion: rows remain until retention sweeps them, so the record
+        survives and only this account's queue advances.
+
+        Exempt from the MCP action quota and satisfied by the skyvisor:read
+        scope, unlike other writes. Charging it would spend the Free action
+        budget on draining notifications rather than on the writes it exists
+        for, and requiring skyvisor:act would stop a read-only agent from ever
+        clearing its own backlog. Acknowledging is idempotent, and unknown IDs
+        are ignored so a retry after a timeout is safe.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [event_ids]
+              properties:
+                event_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        "200":
+          description: How many were acknowledged, and how many remain
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentInboxAck"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          description: Missing, malformed, or too many event_ids
   /v1/pats:
     get:
       operationId: listPersonalAccessTokens
@@ -3357,6 +3428,48 @@ components:
       properties:
         invite_code:
           type: string
+    AgentInboxEvent:
+      type: object
+      required: [id, type, at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          description: Same event types the watch stream emits
+        watch_id:
+          type: string
+          format: uuid
+        flight:
+          $ref: "#/components/schemas/Flight"
+        message:
+          type: string
+        at:
+          type: string
+          format: date-time
+    AgentInboxPage:
+      type: object
+      required: [events, pending, truncated]
+      properties:
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentInboxEvent"
+        pending:
+          type: integer
+          description: Total unacknowledged, including beyond this page
+        truncated:
+          type: boolean
+          description: True when pending exceeds what this page returned
+    AgentInboxAck:
+      type: object
+      required: [acknowledged, pending]
+      properties:
+        acknowledged:
+          type: integer
+        pending:
+          type: integer
     PersonalAccessToken:
       type: object
       required: [id, name, created_at]

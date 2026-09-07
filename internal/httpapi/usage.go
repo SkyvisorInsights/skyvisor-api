@@ -53,7 +53,13 @@ func mcpMetering(store usage.Store) func(http.Handler) http.Handler {
 
 func isUsageExempt(r *http.Request) bool {
 	path := r.URL.Path
-	return path == "/v1/usage" || path == "/v1/me" || path == "/v1/me/preferences"
+	if path == "/v1/usage" || path == "/v1/me" || path == "/v1/me/preferences" {
+		return true
+	}
+	// Acknowledging inbox events is bookkeeping over the caller's own queue.
+	// Charging it to the action budget would spend Free's small allowance on
+	// draining notifications instead of on the writes it exists for.
+	return isDeliveryBookkeeping(r)
 }
 
 // isActionRequest reports whether a request does something rather than merely

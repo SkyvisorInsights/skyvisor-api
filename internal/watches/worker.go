@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/SkyvisorInsights/skyvisor-api/internal/accounts"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/agentinbox"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/aviation"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/devices"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
@@ -30,12 +31,17 @@ type Worker struct {
 	Hub      *events.Hub
 	Mailer   notify.Mailer
 	Push     push.Pusher
+	Inbox    agentinbox.Store
 	Interval time.Duration
 
 	// MaxConcurrent bounds simultaneous refreshes. The upstream source applies
 	// its own rate gate, so this ceiling exists to keep database and alert
 	// dispatch latency off the critical path, not to increase upstream load.
 	MaxConcurrent int
+
+	// lastInboxPrune throttles retention sweeps. Only Run touches it, so the
+	// single-goroutine access needs no lock.
+	lastInboxPrune time.Time
 }
 
 func (w *Worker) Run(ctx context.Context) {
@@ -52,7 +58,33 @@ func (w *Worker) Run(ctx context.Context) {
 			return
 		case <-ticker.C:
 			w.poll(ctx)
+			w.pruneInbox(ctx)
 		}
+	}
+}
+
+// inboxPruneInterval is how often retention is swept. The watch ticker runs
+// every 45 seconds by default, which is far too often for a delete across the
+// whole table, so this rides that ticker on a slower schedule of its own.
+const inboxPruneInterval = time.Hour
+
+// pruneInbox sweeps inbox retention, at most once per inboxPruneInterval.
+func (w *Worker) pruneInbox(ctx context.Context) {
+	if w.Inbox == nil {
+		return
+	}
+	now := time.Now().UTC()
+	if !w.lastInboxPrune.IsZero() && now.Sub(w.lastInboxPrune) < inboxPruneInterval {
+		return
+	}
+	w.lastInboxPrune = now
+	removed, err := w.Inbox.Prune(ctx)
+	if err != nil {
+		slog.ErrorContext(ctx, "prune agent inbox", "error", err)
+		return
+	}
+	if removed > 0 {
+		slog.InfoContext(ctx, "pruned agent inbox events", "removed", removed)
 	}
 }
 
@@ -123,6 +155,32 @@ func (w *Worker) refresh(ctx context.Context, item ActiveWatch) {
 	}
 	w.emailAlert(ctx, event)
 	w.pushAlert(ctx, event)
+	w.inboxAlert(ctx, event)
+}
+
+// inboxAlert enqueues the event for agents to drain.
+//
+// This is a fourth delivery channel beside the hub, email and push, and it
+// exists because the hub is the only one an agent could use and the hub drops
+// events for consumers that are not connected. An agent is disconnected
+// between turns, so without a durable queue it would see almost nothing.
+//
+// A failure here is logged and swallowed, like the other channels: one alert
+// route being down must not suppress the rest.
+func (w *Worker) inboxAlert(ctx context.Context, event domain.StreamEvent) {
+	if w.Inbox == nil {
+		return
+	}
+	if err := w.Inbox.Append(ctx, agentinbox.AppendInput{
+		AccountID: event.AccountID,
+		WatchID:   event.WatchID,
+		EventType: event.Type,
+		Message:   event.Message,
+		Flight:    event.Flight,
+		At:        event.At,
+	}); err != nil {
+		slog.ErrorContext(ctx, "append agent inbox event", "error", err, "account_id", event.AccountID)
+	}
 }
 
 func (w *Worker) emailAlert(ctx context.Context, event domain.StreamEvent) {

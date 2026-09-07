@@ -575,7 +575,7 @@ func requireOAuthScope(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if isActionRequest(r) && !principal.HasScope(oauth.ScopeAct) {
+		if isActionRequest(r) && !isDeliveryBookkeeping(r) && !principal.HasScope(oauth.ScopeAct) {
 			// RFC 6750 §3.1: the challenge names the scope that would have
 			// been sufficient, so a client can ask the user to re-consent
 			// rather than guess why it was refused.

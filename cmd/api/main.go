@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/SkyvisorInsights/skyvisor-api/internal/accounts"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/agentinbox"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/assistant"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/auth"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/aviation"
@@ -170,6 +171,7 @@ func run(ctx context.Context) error {
 	}
 	flightSource := aviation.NewCachedSource(aviation.New(cfg.AviationstackKey), 45*time.Second, 200*time.Millisecond, cfg.AviationCacheMaxEntries)
 	accountStore := accounts.NewPostgresStore(pool)
+	inboxStore := agentinbox.NewPostgresStore(pool)
 	watchStore := watches.NewPostgresStore(pool)
 	deviceStore := devices.NewPostgresStore(pool)
 	mailer := notify.New(notify.Config{
@@ -230,6 +232,7 @@ func run(ctx context.Context) error {
 		Integrations: integrationService,
 		PATs:         pats.NewPostgresStore(pool),
 		OAuth:        oauth.NewPostgresStore(pool),
+		AgentInbox:   inboxStore,
 		Flights:      flightSource,
 		Assistant:    ai,
 		Situation:    situationService,
@@ -264,6 +267,7 @@ func run(ctx context.Context) error {
 
 	worker := &watches.Worker{
 		Store:    watchStore,
+		Inbox:    inboxStore,
 		Accounts: accountStore,
 		Devices:  deviceStore,
 		Flights:  flightSource,

@@ -2,11 +2,13 @@ package watches
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/SkyvisorInsights/skyvisor-api/internal/agentinbox"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/domain"
 )
 
@@ -142,4 +144,74 @@ func (b *blockingSource) waitForInFlight(t *testing.T, want int64) {
 		time.Sleep(time.Millisecond)
 	}
 	t.Fatalf("only %d lookups in flight, want %d: refreshes are running serially", b.inFlight.Load(), want)
+}
+
+// TestRefreshEnqueuesAgentInboxEvent covers the fourth alert channel. The hub
+// drops events for consumers that are not connected, so without this queue an
+// agent would miss anything that happened between its turns.
+func TestRefreshEnqueuesAgentInboxEvent(t *testing.T) {
+	t.Parallel()
+	inbox := agentinbox.NewMemoryStore()
+	worker := &Worker{
+		Store: &stubActiveStore{},
+		Flights: staticFlightSource{flight: domain.Flight{
+			Number: "TP1363", Status: "delayed", DepartureIATA: "LIS", ArrivalIATA: "LHR",
+		}},
+		Inbox: inbox,
+	}
+
+	worker.refresh(context.Background(), ActiveWatch{
+		ID:           "11111111-1111-1111-1111-111111111111",
+		AccountID:    "account-1",
+		FlightNumber: "TP1363",
+		// No prior snapshot, so the refresh is a change and must alert.
+	})
+
+	events, pending, err := inbox.Pending(context.Background(), "account-1", 0)
+	if err != nil {
+		t.Fatalf("pending: %v", err)
+	}
+	if pending != 1 || len(events) != 1 {
+		t.Fatalf("pending = %d, events = %d, want 1 each", pending, len(events))
+	}
+	if events[0].WatchID != "11111111-1111-1111-1111-111111111111" {
+		t.Fatalf("watch id = %q", events[0].WatchID)
+	}
+	if events[0].Flight == nil || events[0].Flight.Number != "TP1363" {
+		t.Fatalf("flight snapshot missing or wrong: %+v", events[0].Flight)
+	}
+	if events[0].Type == "" || events[0].Message == "" {
+		t.Fatalf("event type/message empty: %+v", events[0])
+	}
+}
+
+// TestRefreshSurvivesInboxFailure keeps one broken alert channel from
+// suppressing the others.
+func TestRefreshSurvivesInboxFailure(t *testing.T) {
+	t.Parallel()
+	worker := &Worker{
+		Store:   &stubActiveStore{},
+		Flights: staticFlightSource{flight: domain.Flight{Number: "TP1363", Status: "delayed"}},
+		Inbox:   failingInbox{},
+	}
+	// A panic or propagated error here would take down the poll loop.
+	worker.refresh(context.Background(), ActiveWatch{
+		ID: "11111111-1111-1111-1111-111111111111", AccountID: "account-1", FlightNumber: "TP1363",
+	})
+}
+
+type staticFlightSource struct {
+	flight domain.Flight
+}
+
+func (s staticFlightSource) Flight(context.Context, string) (domain.Flight, error) {
+	return s.flight, nil
+}
+
+type failingInbox struct {
+	agentinbox.Store
+}
+
+func (failingInbox) Append(context.Context, agentinbox.AppendInput) error {
+	return errors.New("inbox unavailable")
 }

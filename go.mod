@@ -50,7 +50,7 @@ require (
 )
 
 require (
-	github.com/SkyvisorInsights/skyvisor-go-shared v0.5.0
+	github.com/SkyvisorInsights/skyvisor-go-shared v0.6.0
 	github.com/coreos/go-oidc/v3 v3.20.0
 	github.com/getsentry/sentry-go v0.48.0
 	github.com/go-chi/chi/v5 v5.3.2

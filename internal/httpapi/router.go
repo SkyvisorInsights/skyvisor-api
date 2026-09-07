@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/SkyvisorInsights/skyvisor-api/internal/accounts"
+	"github.com/SkyvisorInsights/skyvisor-api/internal/agentinbox"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/assistant"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/auth"
 	"github.com/SkyvisorInsights/skyvisor-api/internal/aviation"
@@ -55,6 +56,7 @@ type Dependencies struct {
 	Integrations *integrations.Service
 	PATs         pats.Store
 	OAuth        oauth.Store
+	AgentInbox   agentinbox.Store
 	Flights      aviation.Source
 	Assistant    assistant.Service
 	Situation    *services.Situation
@@ -193,6 +195,13 @@ func New(deps Dependencies) http.Handler {
 		api.Get("/me", meHandler(deps.Watches))
 		api.Patch("/me/preferences", updatePreferences(deps.Accounts, deps.Watches))
 		api.Get("/usage", getUsageHandler(deps.Usage, deps.Watches))
+		if deps.AgentInbox != nil {
+			// The durable counterpart to the SSE stream: the hub drops events
+			// for consumers that are not connected, and an agent is
+			// disconnected between turns.
+			api.Get("/agent/inbox", listAgentInbox(deps.AgentInbox))
+			api.Post("/agent/inbox/ack", ackAgentInbox(deps.AgentInbox))
+		}
 		api.Get("/operations/dashboard", operationsDashboardHandler(deps.Watches, deps.Trips))
 		api.Get("/operations/cases", listOperationalCases(deps.Operations))
 		api.Post("/operations/cases", createOperationalCase(deps.Operations, deps.Integrations))

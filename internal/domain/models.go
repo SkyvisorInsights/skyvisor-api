@@ -29,6 +29,10 @@ type (
 	CreateWatch               = shared.CreateWatch
 	Preferences               = shared.Preferences
 	StreamEvent               = shared.StreamEvent
+	AgentInboxEvent           = shared.AgentInboxEvent
+	AgentInboxPage            = shared.AgentInboxPage
+	AckAgentInbox             = shared.AckAgentInbox
+	AgentInboxAck             = shared.AgentInboxAck
 	AirportBoard              = shared.AirportBoard
 	AnalyticsQuery            = shared.AnalyticsQuery
 	AnalyticsSummary          = shared.AnalyticsSummary
