@@ -39,6 +39,17 @@ func TestMCPMeteringMetersFreeActions(t *testing.T) {
 		t.Fatalf("me = %d", me.Code)
 	}
 
+	// Guard the loop bound before using it. At a limit of zero the loop below
+	// runs no iterations and the "over budget" assertion passes against the
+	// very first request, so the test would still be green while Free was
+	// read-only — which is exactly what happened when go.work masked a stale
+	// skyvisor-go-shared pin and the API built against
+	// FreeMCPDailyActionLimit = 0. Assert the premise so that fails loudly.
+	if domain.FreeMCPDailyActionLimit <= 0 {
+		t.Fatalf("FreeMCPDailyActionLimit = %d; Free needs a non-zero action budget for an agent's first write to succeed. A zero here usually means skyvisor-go-shared resolved to an older version than go.mod intends.",
+			domain.FreeMCPDailyActionLimit)
+	}
+
 	// The Free action budget is spendable: every request up to the limit
 	// succeeds, which is what makes an agent's first write work.
 	for i := 0; i < domain.FreeMCPDailyActionLimit; i++ {
