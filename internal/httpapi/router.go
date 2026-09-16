@@ -39,6 +39,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riandyrn/otelchi"
 )
 
@@ -69,6 +70,14 @@ type Dependencies struct {
 	// AdminToken guards the operator-only plan endpoint. Empty, or shorter than
 	// minAdminTokenLength, and the route is never mounted.
 	AdminToken string
+
+	// MetricsSecret guards the /internal/metrics endpoint used by the
+	// portfolio dashboard at facorreia.com/apps. Uses the same length check as
+	// AdminToken; empty or too-short disables the route.
+	MetricsSecret string
+
+	// DB is the raw connection pool, used only by the /internal/metrics handler.
+	DB *pgxpool.Pool
 
 	// RateLimits bounds request rates. Zero values disable limiting.
 	RateLimits RateLimitConfig
@@ -137,6 +146,11 @@ func New(deps Dependencies) http.Handler {
 	} else if strings.TrimSpace(deps.AdminToken) != "" {
 		slog.Warn("admin plan endpoint not mounted: ADMIN_API_TOKEN is shorter than the minimum",
 			"minimum_length", minAdminTokenLength)
+	}
+	// Internal operator endpoint: total account count for the portfolio dashboard.
+	// Guarded by METRICS_SECRET with the same length check as ADMIN_API_TOKEN.
+	if adminTokenUsable(deps.MetricsSecret) && deps.DB != nil {
+		r.Get("/internal/metrics", metricsUsersHandler(deps.DB, strings.TrimSpace(deps.MetricsSecret)))
 	}
 	// Public routes carry no credential and still reach Postgres and the metered
 	// upstream provider, so they are limited by client IP. Health probes and
