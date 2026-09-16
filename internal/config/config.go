@@ -90,7 +90,11 @@ type Config struct {
 
 	// AdminAPIToken guards the operator-only plan endpoint. Empty disables the
 	// route entirely; see internal/httpapi/admin.go for the length interlock.
-	AdminAPIToken     string
+	AdminAPIToken string
+
+	// MetricsSecret guards the /internal/metrics endpoint used by the
+	// portfolio dashboard at facorreia.com/apps. Empty disables the route.
+	MetricsSecret     string
 	WatchPollInterval time.Duration
 	SMTPHost          string
 	SMTPPort          string
@@ -146,6 +150,7 @@ func Load() (Config, error) {
 		StripeAllowPromoCodes:           os.Getenv("STRIPE_ALLOW_PROMO_CODES") == "true" || os.Getenv("STRIPE_ALLOW_PROMO_CODES") == "1",
 		BillingDevMode:                  os.Getenv("BILLING_DEV_MODE") == "true" || os.Getenv("BILLING_DEV_MODE") == "1",
 		AdminAPIToken:                   os.Getenv("ADMIN_API_TOKEN"),
+		MetricsSecret:                   os.Getenv("METRICS_SECRET"),
 		WatchPollInterval:               45 * time.Second,
 		SMTPHost:                        os.Getenv("SMTP_HOST"),
 		ResendAPIKey:                    os.Getenv("RESEND_API_KEY"),
