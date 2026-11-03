@@ -4,3 +4,25 @@
 bin/
 coverage.out
 .DS_Store
+
+# --- Build output: never commit a binary. ---
+# CI enforces this by file content (.github/workflows/no-binaries.yml); these
+# entries keep the usual outputs from ever being staged.
+bin/
+tmp/
+.build/
+*.exe
+*.test
+*.o
+*.a
+*.so
+*.dylib
+/air
+/golangci-lint
+/main
+/migrate
+/server
+/skyvisor-api
+/sqlc
+/tailwindcss
+/templ
