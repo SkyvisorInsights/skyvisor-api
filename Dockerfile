@@ -12,7 +12,7 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/skyvisor-api ./cmd/api
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/skyvisor-migrate ./cmd/migrate
 
-FROM alpine:3.22
+FROM alpine:3.25
 RUN apk add --no-cache ca-certificates tzdata && addgroup -S skyvisor && adduser -S -G skyvisor skyvisor
 COPY --from=build /out/skyvisor-api /usr/local/bin/skyvisor-api
 COPY --from=build /out/skyvisor-migrate /usr/local/bin/skyvisor-migrate
